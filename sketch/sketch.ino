@@ -10,6 +10,7 @@
 #include "src/app/app_speed_pid.h"
 #include "src/app/app_chassis.h"
 #include "src/app/app_imu.h"
+#include "src/app/app_lidar.h"
 
 #include "src/protocol/mcu_rpc.h"
 
@@ -182,6 +183,15 @@ void setup()
 
 
     // -------------------------------------
+    // LiDAR initialization is independent.
+    const bool lidarReady = appLidarInit();
+
+    Serial.println(
+        lidarReady
+            ? "[LiDAR] Worker thread created."
+            : "[LiDAR] Worker creation failed."
+    );
+
     // 2.9 输出系统状态
     // -------------------------------------
 

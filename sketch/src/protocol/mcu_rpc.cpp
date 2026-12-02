@@ -12,6 +12,7 @@
 #include "../app/app_speed_pid.h"
 #include "../app/app_chassis.h"
 #include "../app/app_imu.h"
+#include "../app/app_lidar.h"
 #include "../app/app_heading_pid.h"
 #include "../app/app_wheel_odom.h"
 
@@ -1321,6 +1322,22 @@ bool mcuRpcInit()
         RPC_CHASSIS_SET_HEADING_PID,
         rpcChassisSetHeadingPid
     );
+
+    // Optional read-only LiDAR diagnostics.
+    // Do not change the mandatory chassis RPC contract.
+
+    const bool lidarRegistered =
+        Bridge.provide_safe(
+            "uno_q_lidar_get_status",
+            appLidarStatusSnapshot
+        );
+
+    if (!lidarRegistered)
+    {
+        Serial.println(
+            "[LiDAR] Diagnostic RPC registration failed."
+        );
+    }
 
     rpcInitialized = registered;
 
