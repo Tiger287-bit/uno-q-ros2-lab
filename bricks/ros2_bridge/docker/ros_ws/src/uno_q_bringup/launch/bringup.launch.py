@@ -15,50 +15,38 @@ from launch.actions import (
     IncludeLaunchDescription
 )
 
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import (
+    LaunchConfiguration
+)
 
 from launch.launch_description_sources import (
-    AnyLaunchDescriptionSource
+    AnyLaunchDescriptionSource,
+    PythonLaunchDescriptionSource
 )
 
 
-# =====================================================
-# 1. ROS 2 系统启动配置
-# =====================================================
-
 def generate_launch_description():
     """
-    @description : 创建 UNO Q ROS 2 系统启动描述
-    @return : LaunchDescription 启动描述对象
+    @description : 创建机器人系统启动描述
     """
 
-    # ---------------------------------------------
-    # 1.1 WebSocket 服务参数
-    # ---------------------------------------------
+    # =================================================
+    # 1. rosbridge 参数
+    # =================================================
 
     rosbridge_port = DeclareLaunchArgument(
-
         "rosbridge_port",
-
-        default_value="9090",
-
-        description="Rosbridge WebSocket port"
-
+        default_value="9090"
     )
 
     rosbridge_address = DeclareLaunchArgument(
-
         "rosbridge_address",
-
-        default_value="0.0.0.0",
-
-        description="Rosbridge listening address"
-
+        default_value="0.0.0.0"
     )
 
-    # ---------------------------------------------
-    # 1.2 查找 rosbridge 官方 Launch
-    # ---------------------------------------------
+    # =================================================
+    # 2. rosbridge Server
+    # =================================================
 
     rosbridge_launch_path = os.path.join(
 
@@ -69,12 +57,7 @@ def generate_launch_description():
         "launch",
 
         "rosbridge_websocket_launch.xml"
-
     )
-
-    # ---------------------------------------------
-    # 1.3 启动 rosbridge Server
-    # ---------------------------------------------
 
     rosbridge = IncludeLaunchDescription(
 
@@ -83,7 +66,6 @@ def generate_launch_description():
         ),
 
         launch_arguments={
-
             "port": LaunchConfiguration(
                 "rosbridge_port"
             ),
@@ -91,21 +73,38 @@ def generate_launch_description():
             "address": LaunchConfiguration(
                 "rosbridge_address"
             )
-
         }.items()
-
     )
 
-    # ---------------------------------------------
-    # 1.4 统一启动
-    # ---------------------------------------------
+    # =================================================
+    # 3. UNO Q 底盘系统
+    # =================================================
+
+    base_launch_path = os.path.join(
+
+        get_package_share_directory(
+            "uno_q_base"
+        ),
+
+        "launch",
+
+        "base.launch.py"
+    )
+
+    base = IncludeLaunchDescription(
+
+        PythonLaunchDescriptionSource(
+            base_launch_path
+        )
+    )
+
+    # =================================================
+    # 4. 统一启动
+    # =================================================
 
     return LaunchDescription([
-
         rosbridge_port,
-
         rosbridge_address,
-
-        rosbridge
-
+        rosbridge,
+        base
     ])

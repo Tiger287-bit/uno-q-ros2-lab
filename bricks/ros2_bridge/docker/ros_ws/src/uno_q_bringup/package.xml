@@ -35,6 +35,8 @@
 
     <exec_depend>rosbridge_server</exec_depend>
 
+    <exec_depend>uno_q_base</exec_depend>
+
     <!-- 测试依赖 -->
 
     <test_depend>ament_copyright</test_depend>
