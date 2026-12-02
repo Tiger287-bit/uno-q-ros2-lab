@@ -3,6 +3,10 @@
 
 #include "../../sketch/src/app/lidar_scan.h"
 
+/*
+ * @description : 执行雷达扫描帧解析及异常恢复单元测试
+ * @return      : 0 表示测试正常结束
+ */
 int main()
 {
     LidarScanAssembler parser;

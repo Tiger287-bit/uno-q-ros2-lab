@@ -13,6 +13,7 @@
 #include "../app/app_chassis.h"
 #include "../app/app_imu.h"
 #include "../app/app_lidar.h"
+#include "../app/lidar_wire.h"
 #include "../app/app_heading_pid.h"
 #include "../app/app_wheel_odom.h"
 
@@ -1191,6 +1192,54 @@ static String rpcChassisGetState()
  * @description : 注册全部 RPC 方法
  * @return      : true 表示注册成功
  */
+// Read-only callback.
+// Runs in the Bridge background thread.
+// No UART access and no motion state changes.
+/*
+ * @description : 获取最近一次有效雷达二进制扫描帧
+ * @return      : 793字节二进制帧，无有效帧时返回空数据
+ */
+static MsgPack::bin_t<uint8_t> rpcLidarGetFrame()
+{
+    MsgPack::bin_t<uint8_t> packet;
+
+    // Allocate before entering the frame lock.
+    packet.resize(LidarWire::PACKET_SIZE);
+
+    uint32_t ageMs = 0;
+
+    if (!appLidarCopyFrame(
+        packet.data(),
+        LidarWire::BODY_SIZE,
+        ageMs
+    ))
+    {
+        // Empty binary response means no fresh frame.
+        packet.clear();
+
+        return packet;
+    }
+
+    LidarWire::writeU32(
+        packet.data() + 8,
+        ageMs
+    );
+
+    const uint32_t checksum =
+        LidarWire::crc32(
+            packet.data(),
+            LidarWire::BODY_SIZE
+        );
+
+    LidarWire::writeU32(
+        packet.data() + LidarWire::BODY_SIZE,
+        checksum
+    );
+
+    return packet;
+}
+
+
 bool mcuRpcInit()
 {
     if (rpcInitialized)
@@ -1336,6 +1385,21 @@ bool mcuRpcInit()
     {
         Serial.println(
             "[LiDAR] Diagnostic RPC registration failed."
+        );
+    }
+
+    // Optional binary LiDAR frame endpoint.
+    // Do not place encoding on the control loop.
+    const bool lidarFrameRegistered =
+        Bridge.provide(
+            "uno_q_lidar_get_frame",
+            rpcLidarGetFrame
+        );
+
+    if (!lidarFrameRegistered)
+    {
+        Serial.println(
+            "[LiDAR] Frame RPC registration failed."
         );
     }
 

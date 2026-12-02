@@ -8,6 +8,7 @@
 
 #include "app_imu.h"
 #include "lidar_scan.h"
+#include "lidar_wire.h"
 
 K_THREAD_STACK_DEFINE(
     lidarThreadStack,
@@ -27,8 +28,59 @@ LidarRuntimeState sharedState = {};
 
 struct k_spinlock statusLock = {};
 
+// The worker owns stagingWire.
+// Other threads can only copy sharedWire under frameLock.
+static uint8_t stagingWire[LidarWire::BODY_SIZE] = {};
+static uint8_t sharedWire[LidarWire::BODY_SIZE] = {};
+
+static struct k_spinlock frameLock = {};
+
+static bool sharedFrameReady = false;
+static uint32_t sharedFrameEndMs = 0;
+
+/*
+ * @description : 编码完整扫描帧并更新共享发送缓存
+ * @param frame : 已通过完整性检查的扫描帧
+ */
+void publishFrame(const LidarFrame &frame)
+{
+    // Encoding is outside the critical section.
+    LidarWire::encodeBody(frame, stagingWire);
+
+    const k_spinlock_key_t key =
+        k_spin_lock(&frameLock);
+
+    memcpy(
+        sharedWire,
+        stagingWire,
+        sizeof(sharedWire)
+    );
+
+    sharedFrameEndMs = frame.endMs;
+    sharedFrameReady = true;
+
+    k_spin_unlock(&frameLock, key);
+}
+
+/*
+ * @description : 将共享雷达扫描帧标记为不可用
+ */
+void invalidateFrame()
+{
+    const k_spinlock_key_t key =
+        k_spin_lock(&frameLock);
+
+    sharedFrameReady = false;
+
+    k_spin_unlock(&frameLock, key);
+}
+
 bool threadCreated = false;
 
+/*
+ * @description : 更新线程安全的雷达诊断快照
+ * @param state : 最新雷达运行状态
+ */
 void publishStatus(LidarRuntimeState &state)
 {
     state.updatedMs = millis();
@@ -41,6 +93,11 @@ void publishStatus(LidarRuntimeState &state)
     k_spin_unlock(&statusLock, key);
 }
 
+/*
+ * @description : 记录雷达故障并停止扫描任务
+ * @param state  : 当前雷达运行状态
+ * @param reason : 雷达故障原因编码
+ */
 void fail(
     LidarRuntimeState &state,
     uint8_t reason
@@ -49,6 +106,8 @@ void fail(
     state.status = LidarStatus::ERROR;
     state.fault = reason;
 
+    invalidateFrame();
+
     publishStatus(state);
 
     bspLidarStop();
@@ -56,6 +115,10 @@ void fail(
     publishStatus(state);
 }
 
+/*
+ * @description : 更新完整扫描帧及其诊断统计信息
+ * @param state : 输出雷达运行状态
+ */
 void updateFrameStatus(
     LidarRuntimeState &state
 )
@@ -73,6 +136,12 @@ void updateFrameStatus(
         return;
     }
 
+    // Export exactly once per accepted frame.
+    if (state.latestSequence != frame->sequence)
+    {
+        publishFrame(*frame);
+    }
+
     state.latestSequence = frame->sequence;
     state.latestFrameEndMs = frame->endMs;
 
@@ -85,6 +154,12 @@ void updateFrameStatus(
     state.maxGapDeg = frame->maxGapDeg;
 }
 
+/*
+ * @description : 执行 Zephyr 雷达采集线程任务
+ * @param 线程参数1 : 未使用
+ * @param 线程参数2 : 未使用
+ * @param 线程参数3 : 未使用
+ */
 void lidarThreadEntry(
     void *,
     void *,
@@ -300,6 +375,11 @@ void lidarThreadEntry(
     }
 }
 
+/*
+ * @description : 向诊断快照追加无符号整数字段
+ * @param payload : 输出诊断字符串
+ * @param value   : 待追加整数
+ */
 void appendUint(
     String &payload,
     uint32_t value
@@ -313,6 +393,10 @@ void appendUint(
 
 }
 
+/*
+ * @description : 初始化并创建独立雷达采集线程
+ * @return      : true 表示线程创建成功
+ */
 bool appLidarInit()
 {
     if (threadCreated)
@@ -375,6 +459,10 @@ bool appLidarInit()
     return threadCreated;
 }
 
+/*
+ * @description : 获取线程安全的雷达运行状态快照
+ * @param state : 输出雷达运行状态
+ */
 void appLidarGetState(
     LidarRuntimeState &state
 )
@@ -387,6 +475,10 @@ void appLidarGetState(
     k_spin_unlock(&statusLock, key);
 }
 
+/*
+ * @description : 生成独立雷达诊断协议数据
+ * @return      : 23字段雷达状态 CSV 字符串
+ */
 String appLidarStatusSnapshot()
 {
     LidarRuntimeState state = {};
@@ -457,4 +549,61 @@ String appLidarStatusSnapshot()
     );
 
     return payload;
+}
+
+
+// =====================================================
+// Thread-safe binary frame access
+// =====================================================
+
+/*
+ * @description : 从共享缓存复制最近一次有效扫描帧
+ * @param destination : 目标数据缓冲区
+ * @param length      : 目标数据长度
+ * @param ageMs       : 输出帧年龄，单位 ms
+ * @return      : true 表示成功复制未过期的扫描帧
+ */
+bool appLidarCopyFrame(
+    uint8_t *destination,
+    size_t length,
+    uint32_t &ageMs
+)
+{
+    if (
+        destination == nullptr ||
+        length != LidarWire::BODY_SIZE
+    )
+    {
+        return false;
+    }
+
+    uint32_t endMs = 0;
+    bool ready = false;
+
+    const k_spinlock_key_t key =
+        k_spin_lock(&frameLock);
+
+    ready = sharedFrameReady;
+
+    if (ready)
+    {
+        memcpy(
+            destination,
+            sharedWire,
+            LidarWire::BODY_SIZE
+        );
+
+        endMs = sharedFrameEndMs;
+    }
+
+    k_spin_unlock(&frameLock, key);
+
+    if (!ready)
+    {
+        return false;
+    }
+
+    ageMs = millis() - endMs;
+
+    return ageMs <= LidarWire::MAX_FRAME_AGE_MS;
 }

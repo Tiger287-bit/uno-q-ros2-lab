@@ -48,6 +48,9 @@ public:
 
     float worstGapDeg = 0.0f;
 
+    /*
+     * @description : 重置扫描帧缓存及统计信息
+     */
     void reset()
     {
         memset(frames, 0, sizeof(frames));
@@ -65,6 +68,9 @@ public:
         worstGapDeg = 0.0f;
     }
 
+    /*
+     * @description : 将当前正在接收的扫描帧标记为损坏
+     */
     void markCorrupt()
     {
         if (active)
@@ -74,6 +80,10 @@ public:
     }
 
     // Only the LiDAR worker may access this pointer.
+    /*
+     * @description : 获取最近一次通过检查的完整扫描帧
+     * @return      : 有效帧指针，无有效帧时返回 nullptr
+     */
     const LidarFrame *latest() const
     {
         return readyIndex >= 0
@@ -81,6 +91,13 @@ public:
             : nullptr;
     }
 
+    /*
+     * @description : 将测距节点加入当前扫描帧
+     * @param sync     : 新一圈扫描同步标志
+     * @param angle    : 雷达原始角度，单位 deg
+     * @param distance : 测距距离，单位 mm
+     * @param nowMs    : MCU 接收时间，单位 ms
+     */
     void push(
         bool sync,
         float angle,
@@ -129,6 +146,11 @@ private:
 
     float previousAngle = 0.0f;
 
+    /*
+     * @description : 初始化新一圈扫描的工作缓冲区
+     * @param angle : 起始测距角度，单位 deg
+     * @param nowMs : 扫描起始时间，单位 ms
+     */
     void begin(float angle, uint32_t nowMs)
     {
         LidarFrame &frame = frames[writeIndex];
@@ -143,6 +165,10 @@ private:
         corrupt = false;
     }
 
+    /*
+     * @description : 更新扫描角度跨度及相邻节点角度差
+     * @param angle : 当前测距角度，单位 deg
+     */
     void updateAngle(float angle)
     {
         LidarFrame &frame = frames[writeIndex];
@@ -169,6 +195,11 @@ private:
         }
     }
 
+    /*
+     * @description : 将测距节点写入对应角度分箱
+     * @param angle    : 测距角度，单位 deg
+     * @param distance : 测距距离，单位 mm
+     */
     void addPoint(float angle, float distance)
     {
         LidarFrame &frame = frames[writeIndex];
@@ -213,6 +244,10 @@ private:
         }
     }
 
+    /*
+     * @description : 检查完整扫描帧并交换有效帧缓冲区
+     * @param nowMs : 扫描结束时间，单位 ms
+     */
     void finish(uint32_t nowMs)
     {
         LidarFrame &frame = frames[writeIndex];

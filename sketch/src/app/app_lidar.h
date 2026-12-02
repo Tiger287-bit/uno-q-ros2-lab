@@ -59,12 +59,39 @@ struct LidarRuntimeState
     uint32_t updatedMs;
 };
 
+/*
+ * @description : 初始化并创建独立雷达采集线程
+ * @return      : true 表示线程创建成功
+ */
 bool appLidarInit();
 
+/*
+ * @description : 获取线程安全的雷达运行状态快照
+ * @param state : 输出雷达运行状态
+ */
 void appLidarGetState(
     LidarRuntimeState &state
 );
 
+/*
+ * @description : 生成独立雷达诊断协议数据
+ * @return      : 23字段雷达状态 CSV 字符串
+ */
 String appLidarStatusSnapshot();
+
+// Copy the latest complete binary frame body.
+// Returns false when no fresh valid frame exists.
+/*
+ * @description : 从共享缓存复制最近一次有效扫描帧
+ * @param destination : 目标数据缓冲区
+ * @param length      : 目标数据长度
+ * @param ageMs       : 输出帧年龄，单位 ms
+ * @return      : true 表示成功复制未过期的扫描帧
+ */
+bool appLidarCopyFrame(
+    uint8_t *destination,
+    size_t length,
+    uint32_t &ageMs
+);
 
 #endif
