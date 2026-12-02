@@ -9,7 +9,7 @@ import math
 # 1. 协议配置
 # =====================================================
 
-IMU_SNAPSHOT_FIELDS = 15
+IMU_SNAPSHOT_FIELDS = 21
 
 IMU_CALIBRATION_SAMPLES = 300
 
@@ -31,7 +31,7 @@ IMU_STATUS = {
 def parse_imu_snapshot(parts):
     """
     @description : 解析 MCU IMU 航向快照
-    @param parts : 15 个 CSV 字段
+    @param parts : 21 个 CSV 字段
     @return      : IMU 状态字典
     """
 
@@ -142,7 +142,44 @@ def parse_imu_snapshot(parts):
     if status_name == "ready" and not ready:
         status_name = "error"
 
+    # The six-axis extension is independent of yaw validity.
+    # Do not fabricate measurements when it is unavailable.
+    try:
+        six_axis = [
+            float(value) for value in parts[15:21]
+        ]
+
+        six_axis_valid = (
+            ready
+            and len(six_axis) == 6
+            and all(math.isfinite(v) for v in six_axis)
+        )
+
+    except (ValueError, TypeError, OverflowError):
+
+        six_axis = []
+        six_axis_valid = False
+
+    linear_acceleration = None
+    angular_velocity = None
+
+    if six_axis_valid:
+
+        linear_acceleration = dict(
+            zip(("x", "y", "z"), six_axis[:3])
+        )
+
+        angular_velocity = dict(
+            zip(("x", "y", "z"), six_axis[3:])
+        )
+
     return {
+        "six_axis_valid": bool(six_axis_valid),
+
+        "linear_acceleration_mps2": linear_acceleration,
+
+        "angular_velocity_radps": angular_velocity,
+
         "initialized": bool(initialized),
 
         "who_am_i": f"0x{who_am_i:02X}",

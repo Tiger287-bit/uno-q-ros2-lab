@@ -393,6 +393,8 @@ void imuThreadEntry(
 
             cache.hasSample = true;
 
+            cache.state.sample = sample;
+
             appAttitudeUpdate(sample);
         }
 
@@ -675,11 +677,11 @@ bool appImuIsReady()
 
 
 // =====================================================
-// 9. RPC V7 数据序列化
+// 9. RPC V11 数据序列化
 // =====================================================
 
 /*
- * @description : 追加 15 字段 IMU 状态
+ * @description : 追加 21 字段 IMU 状态
  * @param payload : RPC 数据缓冲区
  */
 void appImuAppendSnapshot(String &payload)
@@ -780,4 +782,25 @@ void appImuAppendSnapshot(String &payload)
             state.maxReadUs
         )
     );
+
+    // 16-18: Linear acceleration, m/s^2.
+    payload += ",";
+    payload += String(state.sample.ax, 6);
+
+    payload += ",";
+    payload += String(state.sample.ay, 6);
+
+    payload += ",";
+    payload += String(state.sample.az, 6);
+
+    // 19-21: Bias-corrected angular velocity, rad/s.
+    // Keep the sensor coordinate frame.
+    payload += ",";
+    payload += String(state.attitude.gyroX, 6);
+
+    payload += ",";
+    payload += String(state.attitude.gyroY, 6);
+
+    payload += ",";
+    payload += String(state.attitude.gyroZ, 6);
 }

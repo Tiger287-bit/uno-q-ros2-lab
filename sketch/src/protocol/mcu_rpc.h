@@ -7,8 +7,8 @@
 // 1. RPC 协议配置
 // =====================================================
 
-// V10：增加轮式里程计状态
-constexpr uint32_t MCU_RPC_VERSION = 10;
+// V11：增加完整六轴 IMU 遥测
+constexpr uint32_t MCU_RPC_VERSION = 11;
 
 // MCU 心跳超时时间，单位 ms
 constexpr uint32_t MCU_CONTROL_TIMEOUT_MS = 800;

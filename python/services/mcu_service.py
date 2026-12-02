@@ -29,7 +29,7 @@ from services.imu_snapshot import (
 # 1. RPC 协议配置
 # =====================================================
 
-MCU_RPC_VERSION = 10
+MCU_RPC_VERSION = 11
 
 RPC_TIMEOUT = 1.0
 
@@ -672,7 +672,7 @@ class MCUService:
     def _parse_chassis_snapshot(self, result):
         """
         @description : 解析 MCU 差速底盘状态
-        @param result : 52 字段 CSV 数据
+        @param result : 58 字段 CSV 数据
         @return : 底盘状态字典
         """
 

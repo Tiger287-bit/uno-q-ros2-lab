@@ -20,7 +20,7 @@ from rclpy.qos import (
 
 from std_msgs.msg import String
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import JointState, Imu
 
 from diagnostic_msgs.msg import (
     DiagnosticArray,
@@ -28,6 +28,8 @@ from diagnostic_msgs.msg import (
 )
 
 from tf2_ros import TransformBroadcaster
+
+from uno_q_base.imu import create_imu_message
 
 from uno_q_base.joint_states import (
     create_wheel_joint_state
@@ -66,6 +68,8 @@ class BaseNode(Node):
             "odom_frame": "odom",
             "base_frame": "base_footprint",
             "joint_state_topic": "/joint_states",
+            "imu_topic": "/imu/data_raw",
+            "imu_frame": "imu_link",
             "wheel_radius_m": 0.0325,
             "publish_tf": True,
             "snapshot_timeout": 0.5,
@@ -141,6 +145,17 @@ class BaseNode(Node):
             10
 
         )
+
+        self.imu_frame = self.param("imu_frame")
+
+        self.imu_pub = self.create_publisher(
+            Imu,
+            self.param("imu_topic"),
+            10
+        )
+
+        self.last_imu_sample_count = None
+        self.last_imu_stamp_ns = None
 
         self.diagnostics_pub = self.create_publisher(
             DiagnosticArray,
@@ -460,6 +475,36 @@ class BaseNode(Node):
             self.wheel_pub.publish(wheel_msg)
 
             self.odom_pub.publish(fused_msg)
+
+            imu_data = data.get("imu")
+
+            imu_msg = create_imu_message(
+                imu_data,
+                stamp_ns,
+                self.imu_frame
+            )
+
+            if imu_msg is not None:
+
+                count = imu_data["sample_count"]
+
+                imu_stamp_ns = (
+                    imu_msg.header.stamp.sec * 1000000000
+                    + imu_msg.header.stamp.nanosec
+                )
+
+                if (
+                    count != self.last_imu_sample_count
+                    and (
+                        self.last_imu_stamp_ns is None
+                        or imu_stamp_ns > self.last_imu_stamp_ns
+                    )
+                ):
+
+                    self.imu_pub.publish(imu_msg)
+
+                    self.last_imu_sample_count = count
+                    self.last_imu_stamp_ns = imu_stamp_ns
 
             joint_state = create_wheel_joint_state(
 

@@ -1090,7 +1090,7 @@ static void appendWheelOdomSnapshot(String &payload)
 
 /*
  * @description : 获取底盘及轮式里程计状态
- * @return      : 52 字段 CSV 字符串
+ * @return      : 58 字段 CSV 字符串
  */
 static String rpcChassisGetState()
 {
@@ -1108,7 +1108,7 @@ static String rpcChassisGetState()
 
     String payload;
 
-    payload.reserve(768);
+    payload.reserve(1024);
 
     // 1. 当前控制模式
     payload += String(
@@ -1169,13 +1169,13 @@ static String rpcChassisGetState()
     payload += ",";
     payload += String(state.actualAngularRadps, 5);
 
-    // 17～31. IMU 航向状态
+    // 17～37. IMU 航向及六轴数据
     appImuAppendSnapshot(payload);
 
-    // 32～42. 航向 PID 状态
+    // 38～48. 航向 PID 状态
     appendHeadingSnapshot(payload);
 
-    // 43～52. 轮式里程计状态
+    // 49～58. 轮式里程计状态
     appendWheelOdomSnapshot(payload);
 
     return payload;

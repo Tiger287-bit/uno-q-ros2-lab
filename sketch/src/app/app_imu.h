@@ -67,6 +67,9 @@ struct ImuRuntimeState
     uint32_t maxReadUs;
 
     AttitudeState attitude;
+
+    // Latest six-axis sample from the IMU thread.
+    ImuData sample;
 };
 
 

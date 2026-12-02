@@ -2,13 +2,13 @@ services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.3.0
+    image: uno-q-ros2-lab:0.4.0
 
     init: true
 
     ports:
 
-      - "127.0.0.1:8765:8765"
+      - "8765:8765"
 
     environment:
 

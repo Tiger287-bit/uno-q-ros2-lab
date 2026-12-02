@@ -17,6 +17,10 @@ uno_q_base_node:
     diagnostics_topic: "/diagnostics"
     joint_state_topic: "/joint_states"
 
+    # Standard six-axis IMU telemetry
+    imu_topic: "/imu/data_raw"
+    imu_frame: "imu_link"
+
     # Calibrated kinematics, not CAD geometry.
     wheel_radius_m: 0.0325
 
