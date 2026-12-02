@@ -855,7 +855,7 @@ class MCUService:
             return self._save_status(
                 self._create_status(
                     "connected",
-                    "MCU RPC V10 chassis and wheel odometry ready.",
+                    f"MCU RPC V{MCU_RPC_VERSION} chassis and telemetry ready.",
                     rpc_version=version,
                     latency_ms=round(total_latency, 3),
                     reachable=True,
