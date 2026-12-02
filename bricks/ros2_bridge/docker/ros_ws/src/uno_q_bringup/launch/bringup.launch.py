@@ -25,6 +25,9 @@ from launch.launch_description_sources import (
 )
 
 
+from launch.conditions import IfCondition
+
+
 def generate_launch_description():
     """
     @description : 创建机器人系统启动描述
@@ -102,9 +105,64 @@ def generate_launch_description():
     # 4. 统一启动
     # =================================================
 
+    description = IncludeLaunchDescription(
+
+        PythonLaunchDescriptionSource(
+
+            os.path.join(
+
+                get_package_share_directory(
+                    "uno_q_description"
+                ),
+
+                "launch",
+
+                "description.launch.py"
+
+            )
+
+        )
+
+    )
+
+    enable_foxglove = DeclareLaunchArgument(
+
+        "enable_foxglove",
+
+        default_value="true"
+
+    )
+
+    foxglove = IncludeLaunchDescription(
+
+        PythonLaunchDescriptionSource(
+
+            os.path.join(
+
+                get_package_share_directory(
+                    "uno_q_bringup"
+                ),
+
+                "launch",
+
+                "foxglove.launch.py"
+
+            )
+
+        ),
+
+        condition=IfCondition(
+            LaunchConfiguration("enable_foxglove")
+        )
+
+    )
+
     return LaunchDescription([
         rosbridge_port,
         rosbridge_address,
         rosbridge,
-        base
+        base,
+        description,
+        enable_foxglove,
+        foxglove
     ])

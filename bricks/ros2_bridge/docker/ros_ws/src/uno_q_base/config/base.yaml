@@ -15,12 +15,16 @@ uno_q_base_node:
     wheel_odom_topic: "/odom/wheel"
 
     diagnostics_topic: "/diagnostics"
+    joint_state_topic: "/joint_states"
+
+    # Calibrated kinematics, not CAD geometry.
+    wheel_radius_m: 0.0325
 
     # TF 坐标系
 
     odom_frame: "odom"
 
-    base_frame: "base_link"
+    base_frame: "base_footprint"
 
     publish_tf: true
 

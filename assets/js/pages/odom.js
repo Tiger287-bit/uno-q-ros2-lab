@@ -404,7 +404,7 @@ function createPage() {
                         <h3>实时位姿</h3>
 
                         <span class="odom-frame">
-                            odom / base_link
+                            odom / base_footprint
                         </span>
 
                     </div>

@@ -83,7 +83,7 @@ def parse_wheel_odom_snapshot(parts):
 
         "frame_id": "odom",
 
-        "child_frame_id": "base_link",
+        "child_frame_id": "base_footprint",
 
         "x_m": x_m if valid else None,
 

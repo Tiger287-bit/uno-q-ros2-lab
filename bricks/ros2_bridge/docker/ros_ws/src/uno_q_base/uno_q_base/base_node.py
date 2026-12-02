@@ -20,6 +20,7 @@ from rclpy.qos import (
 
 from std_msgs.msg import String
 from nav_msgs.msg import Odometry
+from sensor_msgs.msg import JointState
 
 from diagnostic_msgs.msg import (
     DiagnosticArray,
@@ -27,6 +28,10 @@ from diagnostic_msgs.msg import (
 )
 
 from tf2_ros import TransformBroadcaster
+
+from uno_q_base.joint_states import (
+    create_wheel_joint_state
+)
 
 from uno_q_base.odometry import (
     valid_odometry,
@@ -59,7 +64,9 @@ class BaseNode(Node):
             "wheel_odom_topic": "/odom/wheel",
             "diagnostics_topic": "/diagnostics",
             "odom_frame": "odom",
-            "base_frame": "base_link",
+            "base_frame": "base_footprint",
+            "joint_state_topic": "/joint_states",
+            "wheel_radius_m": 0.0325,
             "publish_tf": True,
             "snapshot_timeout": 0.5,
             "diagnostics_rate": 1.0
@@ -80,6 +87,17 @@ class BaseNode(Node):
         self.base_frame = self.param(
             "base_frame"
         )
+
+        self.wheel_radius_m = float(
+            self.param("wheel_radius_m")
+        )
+
+        if (
+            not math.isfinite(self.wheel_radius_m)
+            or self.wheel_radius_m <= 0
+        ):
+
+            raise ValueError("Invalid wheel radius.")
 
         self.snapshot_timeout = float(
             self.param("snapshot_timeout")
@@ -112,6 +130,16 @@ class BaseNode(Node):
             Odometry,
             self.param("wheel_odom_topic"),
             10
+        )
+
+        self.joint_state_pub = self.create_publisher(
+
+            JointState,
+
+            self.param("joint_state_topic"),
+
+            10
+
         )
 
         self.diagnostics_pub = self.create_publisher(
@@ -432,6 +460,22 @@ class BaseNode(Node):
             self.wheel_pub.publish(wheel_msg)
 
             self.odom_pub.publish(fused_msg)
+
+            joint_state = create_wheel_joint_state(
+
+                wheel,
+
+                stamp,
+
+                self.wheel_radius_m
+
+            )
+
+            if joint_state is not None:
+
+                self.joint_state_pub.publish(
+                    joint_state
+                )
 
             if self.tf_broadcaster is not None:
 

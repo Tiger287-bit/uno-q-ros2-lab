@@ -950,7 +950,7 @@ class WheelImuEKF:
 
             "frame_id": "odom",
 
-            "child_frame_id": "base_link",
+            "child_frame_id": "base_footprint",
 
             # -----------------------------------------
             # 位姿
