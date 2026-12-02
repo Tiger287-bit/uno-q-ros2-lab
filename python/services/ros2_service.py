@@ -27,6 +27,13 @@ CHASSIS_MESSAGE_TYPE = "std_msgs/msg/String"
 
 MESSAGE_TTL_S = 0.3
 
+# 独立雷达内部话题。
+LIDAR_TOPIC = "/_uno_q/lidar_snapshot"
+
+LIDAR_MESSAGE_TYPE = "std_msgs/msg/String"
+
+LIDAR_MESSAGE_TTL_S = 0.2
+
 # ROS 2 标准底盘速度指令
 CMD_VEL_TOPIC = "/cmd_vel"
 
@@ -56,6 +63,13 @@ class ROS2Service:
         self._bridge.advertise(
             CHASSIS_TOPIC,
             CHASSIS_MESSAGE_TYPE
+        )
+
+        # 注册独立雷达扫描帧发布器。
+
+        self._bridge.advertise(
+            LIDAR_TOPIC,
+            LIDAR_MESSAGE_TYPE
         )
 
         # 注册 ROS 2 标准底盘速度订阅器
@@ -172,6 +186,30 @@ class ROS2Service:
             ),
             "cmd_vel": self.get_cmd_vel()
         }
+
+    def publish_lidar_snapshot(self, snapshot):
+        """
+        @description : 提交雷达内部扫描帧
+        @param snapshot : 已通过校验的雷达数据
+        @return         : true 表示消息进入发送缓存
+        """
+
+        if not self._bridge.is_connected():
+            return False
+
+        payload = json.dumps(
+            snapshot,
+            allow_nan=False,
+            separators=(",", ":")
+        )
+
+        return self._bridge.publish(
+            LIDAR_TOPIC,
+            LIDAR_MESSAGE_TYPE,
+            {"data": payload},
+            ttl_s=LIDAR_MESSAGE_TTL_S
+        )
+
 
     def publish_telemetry(self, telemetry, stamp_ns):
         """

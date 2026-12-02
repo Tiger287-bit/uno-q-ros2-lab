@@ -50,7 +50,8 @@ setup(
 
     entry_points={
         "console_scripts": [
-            "base_node = uno_q_base.base_node:main"
+            "base_node = uno_q_base.base_node:main",
+            "lidar_node = uno_q_base.lidar_node:main"
         ]
     }
 )

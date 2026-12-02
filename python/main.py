@@ -34,6 +34,7 @@ from services.wheel_imu_ekf import WheelImuEKF, finite
 
 from services.odom_origin import OdomOrigin
 from services.ros2_service import ROS2Service
+from services.lidar_service import LidarService
 from services.motion_control_service import MotionControlService
 from services.ros2_motion_service import ROS2MotionService
 
@@ -77,6 +78,11 @@ wheel_imu_ekf = WheelImuEKF()
 odom_origin = OdomOrigin()
 
 ros2_service = ROS2Service()
+
+lidar_service = LidarService(
+    mcu_service,
+    ros2_service
+)
 
 
 # =====================================================
@@ -1649,6 +1655,47 @@ def publish_device_status(status):
 # 15. 应用后台循环
 # =====================================================
 
+def update_lidar():
+    """
+    @description : 底盘遥测完成后尝试读取雷达
+                 : 静态阶段禁止运动期间读取
+    """
+
+    # 与运动控制权仲裁共用同一个锁。
+    # 若运动服务正在处理指令，直接跳过本轮。
+    if not _control_lock.acquire(blocking=False):
+        return
+
+    try:
+
+        driver = get_ros2_driver_state()
+
+        eligible = (
+            not motion_control.is_claimed()
+            and driver["ready_for_arm"]
+        )
+
+        lidar_service.tick(eligible)
+
+    finally:
+
+        _control_lock.release()
+
+
+def get_lidar_status():
+    """
+    @description : 获取雷达HTTP诊断信息
+    @return      : 雷达服务状态及统计信息
+    """
+
+    status = lidar_service.get_status()
+
+    return {
+        "success": status["fault"] is None,
+        "lidar": status
+    }
+
+
 def user_loop():
     """
     @description : MCU 探测、运动安全及实时遥测
@@ -1799,6 +1846,9 @@ def user_loop():
     # -----------------------------------------
     # 15.3 控制遥测刷新频率
     # -----------------------------------------
+
+    # 底盘及IMU遥测优先，雷达在其后读取。
+    update_lidar()
 
     elapsed = time.monotonic() - cycle_started
 
@@ -1999,6 +2049,12 @@ def initialize_webui():
     """
 
     ui.expose_api("GET", "/api/ros2/status", get_ros2_status)
+
+    ui.expose_api(
+        "GET",
+        "/api/lidar/status",
+        get_lidar_status
+    )
 
     ui.expose_api("GET", "/api/motion/status", get_motion_status)
 

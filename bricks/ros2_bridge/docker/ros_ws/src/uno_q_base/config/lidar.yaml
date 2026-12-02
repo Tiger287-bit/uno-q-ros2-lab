@@ -1,0 +1,20 @@
+uno_q_lidar_node:
+
+  ros__parameters:
+
+    use_sim_time: false
+
+    # 内部雷达扫描帧话题
+    snapshot_topic: "/_uno_q/lidar_snapshot"
+
+    # ROS2标准激光扫描话题
+    scan_topic: "/scan"
+
+    # 使用现有URDF雷达坐标系
+    frame_id: "laser_link"
+
+    # 初始方向配置，待实机外参验证
+    clockwise: true
+
+    # 雷达原始零点映射到ROS的角度
+    angle_offset_deg: 0

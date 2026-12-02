@@ -58,7 +58,28 @@ def generate_launch_description():
         ]
     )
 
+    # 雷达节点独立于底盘里程计处理。
+
+    lidar_node = Node(
+        package="uno_q_base",
+
+        executable="lidar_node",
+
+        name="uno_q_lidar_node",
+
+        output="screen",
+
+        parameters=[
+            os.path.join(
+                package_dir,
+                "config",
+                "lidar.yaml"
+            )
+        ]
+    )
+
     return LaunchDescription([
         config_file,
-        base_node
+        base_node,
+        lidar_node
     ])

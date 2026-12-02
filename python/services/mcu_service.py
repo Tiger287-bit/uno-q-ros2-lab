@@ -316,6 +316,39 @@ class MCUService:
         return result, latency_ms
 
 
+    def try_read_lidar_frame(self):
+        """
+        @description : 尝试读取最新雷达二进制扫描帧
+        @return      : 二进制帧及RPC耗时，忙时返回 None
+        """
+
+        if not self.is_ready():
+            return None
+
+        # 不等待其他 RPC 释放锁。
+        if not self._rpc_lock.acquire(blocking=False):
+            return None
+
+        try:
+
+            started = time.monotonic()
+
+            packet = self._rpc_call(
+                "uno_q_lidar_get_frame",
+                timeout=0.25
+            )
+
+            latency_ms = (
+                time.monotonic() - started
+            ) * 1000.0
+
+            return packet, latency_ms
+
+        finally:
+
+            self._rpc_lock.release()
+
+
     def _require_ready(self):
         """
         @description : 检查 MCU 就绪状态
