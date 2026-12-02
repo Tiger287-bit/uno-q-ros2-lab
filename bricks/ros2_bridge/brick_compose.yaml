@@ -2,7 +2,7 @@ services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.1.0
+    image: uno-q-ros2-lab:0.2.0
 
     init: true
 
