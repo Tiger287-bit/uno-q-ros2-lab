@@ -1833,20 +1833,42 @@ def get_ros2_driver_state():
 
     chassis = data.get("chassis", {})
 
-    ready = (
-        fresh
-        and mcu_service.is_ready()
-        and data.get("driver_enabled") is False
-        and data.get("driver_fault") is False
-        and data.get("control_mode") == "none"
-        and chassis.get("waiting_for_stop") is False
-    )
+    mcu_ready = mcu_service.is_ready()
+
+    reasons = []
+
+    if not fresh:
+        reasons.append("MCU 遥测无效或超时")
+
+    if not mcu_ready:
+        reasons.append("MCU 尚未就绪")
+
+    if fresh:
+
+        if data.get("driver_enabled") is not False:
+            reasons.append("电机驱动器尚未关闭")
+
+        if data.get("driver_fault") is not False:
+            reasons.append("驱动器存在故障或状态未知")
+
+        if data.get("control_mode") != "none":
+            reasons.append("底盘控制模式尚未退出")
+
+        if chassis.get("waiting_for_stop") is not False:
+            reasons.append("正在等待底盘完全停止")
+
+    if _odom_reset_status["state"] == "pending":
+        reasons.append("里程计正在重置")
 
     return {
         "telemetry_fresh": fresh,
+        "mcu_ready": mcu_ready,
         "enabled": data.get("driver_enabled"),
         "fault": data.get("driver_fault"),
-        "ready_for_arm": bool(ready)
+        "control_mode": data.get("control_mode"),
+        "waiting_for_stop": chassis.get("waiting_for_stop"),
+        "ready_for_arm": not reasons,
+        "blocked_reasons": reasons
     }
 
 
@@ -1871,7 +1893,7 @@ def arm_ros2_motion(payload: dict):
     with _control_lock:
 
         if (
-            not ros2_motion.authorized(payload)
+            not isinstance(payload, dict)
             or payload.get("confirm") is not True
         ):
 
@@ -1909,6 +1931,13 @@ def arm_ros2_motion(payload: dict):
             return {
                 "success": False,
                 "message": "Release existing motion control first."
+            }
+
+        if not ros2_motion.status()["worker_running"]:
+
+            return {
+                "success": False,
+                "message": "ROS2 motion worker is not running."
             }
 
         if not get_ros2_driver_state()["ready_for_arm"]:

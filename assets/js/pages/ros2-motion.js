@@ -268,36 +268,23 @@ function createPanel() {
 
             <div class="ros2-auth">
 
-                <label for="ros2-token">
-
-                    ROS2 授权令牌
-
-                </label>
-
-                <input
-                    id="ros2-token"
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="请输入终端获取的授权令牌">
-
                 <p>
 
                     授权前请释放 WebUI 控制权，
                     并持续发布零速度 cmd_vel。
+                    点击授权按钮即允许 ROS2 控制机器人。
 
                 </p>
 
-                <label class="ros2-confirm">
+                <div
+                    id="ros2-arm-readiness"
+                    class="motor-command-status"
+                    data-level="info"
+                    aria-live="polite">
 
-                    <input
-                        id="ros2-confirm"
-                        type="checkbox">
+                    正在检查授权条件...
 
-                    已确认机器人周围安全，
-                    允许 ROS2 节点控制机器人运动。
-
-                </label>
+                </div>
 
             </div>
 
@@ -377,37 +364,98 @@ function isZeroCommand(cmd) {
 }
 
 
-function canArm() {
+function getArmBlockedReasons() {
 
     const data = state.snapshot;
 
-    return Boolean(
+    if (!state.available || !data) {
 
-        state.available &&
+        return ["无法获取机器人实时状态"];
 
-        !state.arming &&
+    }
 
-        !state.stopping &&
+    const reasons = [];
 
-        data?.motion?.mode === "disabled" &&
+    if (state.arming) {
 
-        data?.motion?.fault == null &&
+        reasons.push("正在申请 ROS2 控制权");
 
-        data?.ros2?.connected === true &&
+    }
 
-        data?.ros2_motion?.worker_running === true &&
+    if (state.stopping) {
 
-        data?.driver?.ready_for_arm === true &&
+        reasons.push("正在撤销运动控制权");
 
-        Number.isInteger(data?.arm_epoch) &&
+    }
 
-        isZeroCommand(data?.ros2?.cmd_vel) &&
+    if (data.motion?.mode === "webui") {
 
-        query("#ros2-token")?.value.trim() &&
+        reasons.push("请先释放 WebUI 手动控制权");
 
-        query("#ros2-confirm")?.checked
+    } else if (data.motion?.mode === "ros2") {
 
-    );
+        reasons.push("ROS2 已经取得控制权");
+
+    } else if (data.motion?.mode !== "disabled") {
+
+        reasons.push("运动控制系统尚未就绪");
+
+    }
+
+    if (data.motion?.fault != null) {
+
+        reasons.push("运动控制存在安全故障");
+
+    }
+
+    if (data.ros2?.connected !== true) {
+
+        reasons.push("ROS2 Bridge 未连接");
+
+    }
+
+    if (data.ros2_motion?.worker_running !== true) {
+
+        reasons.push("ROS2 运动线程未运行");
+
+    }
+
+    if (data.driver?.ready_for_arm !== true) {
+
+        const blocked = data.driver?.blocked_reasons;
+
+        if (Array.isArray(blocked) && blocked.length) {
+
+            reasons.push(...blocked);
+
+        } else {
+
+            reasons.push("电机驱动器未满足授权条件");
+
+        }
+
+    }
+
+    if (!Number.isInteger(data.arm_epoch)) {
+
+        reasons.push("授权代次无效，请刷新网页");
+
+    }
+
+    if (!isZeroCommand(data.ros2?.cmd_vel)) {
+
+        reasons.push("请持续发布有效的零速度 cmd_vel");
+
+    }
+
+    return [...new Set(reasons)];
+
+}
+
+
+function canArm() {
+
+    return getArmBlockedReasons().length === 0;
 
 }
 
@@ -603,7 +651,23 @@ function render() {
         "无"
     );
 
-    query("#ros2-arm").disabled = !canArm();
+    const reasons = getArmBlockedReasons();
+
+    const readiness = query("#ros2-arm-readiness");
+
+    readiness.textContent = reasons.length
+
+        ? "授权不可用：" + reasons.join("；")
+
+        : "授权条件已满足，可以授权 ROS2 控制。";
+
+    readiness.dataset.level = reasons.length
+
+        ? "warning"
+
+        : "success";
+
+    query("#ros2-arm").disabled = reasons.length > 0;
 
     query("#ros2-disarm").disabled = state.stopping;
 
@@ -709,17 +773,12 @@ async function arm() {
 
     if (!canArm()) return;
 
-    const token = query("#ros2-token").value.trim();
-
     const epoch = state.snapshot.arm_epoch;
 
     const revision = ++state.revision;
 
     state.arming = true;
-
-    query("#ros2-token").value = "";
-
-    query("#ros2-confirm").checked = false;
+    state.available = false;
 
     feedback("正在申请 ROS2 控制权。", "pending");
 
@@ -733,7 +792,6 @@ async function arm() {
 
             {
                 confirm: true,
-                token,
                 arm_epoch: epoch
             },
 
@@ -799,10 +857,7 @@ async function disarm() {
     ++state.revision;
 
     state.stopping = true;
-
-    query("#ros2-token").value = "";
-
-    query("#ros2-confirm").checked = false;
+    state.available = false;
 
     feedback(
         "正在请求停止 ROS2 并撤销控制权。",
@@ -879,12 +934,6 @@ export function mountROS2Panel(container) {
 
     query("#ros2-disarm")
         .addEventListener("click", disarm);
-
-    query("#ros2-token")
-        .addEventListener("input", render);
-
-    query("#ros2-confirm")
-        .addEventListener("change", render);
 
     window.setInterval(refresh, POLL_INTERVAL);
 

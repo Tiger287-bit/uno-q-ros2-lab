@@ -751,44 +751,6 @@
 
 }
 
-.ros2-auth > label {
-
-    color: var(--color-text-primary);
-
-    font-size: 14px;
-
-}
-
-#ros2-token {
-
-    width: 100%;
-
-    min-height: 42px;
-
-    box-sizing: border-box;
-
-    padding: 10px 12px;
-
-    color: var(--color-text-primary);
-
-    background: var(--color-bg-input);
-
-    border: 1px solid var(--color-border);
-
-    border-radius: var(--radius-md);
-
-    font-family: var(--font-family-mono);
-
-}
-
-#ros2-token:focus {
-
-    outline: none;
-
-    border-color: var(--color-primary);
-
-}
-
 .ros2-auth p,
 
 .ros2-notice {
@@ -798,24 +760,6 @@
     line-height: 1.7;
 
     color: var(--color-text-secondary);
-
-}
-
-.ros2-confirm {
-
-    display: flex;
-
-    align-items: center;
-
-    gap: 8px;
-
-    line-height: 1.5;
-
-}
-
-.ros2-confirm input {
-
-    accent-color: var(--color-primary);
 
 }
 

@@ -9,15 +9,10 @@ UNO Q ROS2 运动控制执行器。
 5. 通信超时及故障停车
 """
 
-import hmac
 import logging
 import math
-import os
-import secrets
-import tempfile
 import time
 
-from pathlib import Path
 from threading import Event, Thread
 
 
@@ -27,8 +22,6 @@ logger = logging.getLogger(__name__)
 # =====================================================
 # 1. 运动控制配置
 # =====================================================
-
-TOKEN_PATH = Path('/tmp/uno-q-ros2-arm.token')
 
 OWNER = 'ros2_executor'
 
@@ -61,8 +54,6 @@ class ROS2MotionService:
 
         self._thread = None
 
-        self._token = secrets.token_urlsafe(32)
-
         self._generation = None
 
         self._armed_at = 0.0
@@ -90,20 +81,6 @@ class ROS2MotionService:
                 'Executor already started'
             )
 
-        # 创建授权令牌文件，默认仅所有者可访问
-
-        with tempfile.NamedTemporaryFile(
-            mode='w',
-            dir=TOKEN_PATH.parent,
-            delete=False
-        ) as f:
-
-            f.write(self._token + '\n')
-
-            token_file = f.name
-
-        os.replace(token_file, TOKEN_PATH)
-
         self._thread = Thread(
             target=self._run,
             name='ros2-motion',
@@ -127,29 +104,11 @@ class ROS2MotionService:
                     'ROS2 motion worker still stopping'
                 )
 
-        TOKEN_PATH.unlink(missing_ok=True)
 
 
     # =================================================
-    # 4. 授权与消息检查
+    # 4. 控制权与消息检查
     # =================================================
-
-    def authorized(self, payload):
-
-        token = (
-            payload.get('token')
-            if isinstance(payload, dict)
-            else None
-        )
-
-        return (
-            isinstance(token, str)
-            and hmac.compare_digest(
-                token.encode('utf-8'),
-                self._token.encode('utf-8')
-            )
-        )
-
 
     def _owns(self):
 
