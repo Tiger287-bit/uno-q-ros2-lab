@@ -35,6 +35,7 @@ from services.wheel_imu_ekf import WheelImuEKF, finite
 from services.odom_origin import OdomOrigin
 from services.ros2_service import ROS2Service
 from services.motion_control_service import MotionControlService
+from services.ros2_motion_service import ROS2MotionService
 
 from services.encoder_telemetry_service import (
     EncoderTelemetryService,
@@ -98,6 +99,7 @@ motion_control = MotionControlService(
 )
 
 _control_lock = motion_control.lock
+ros2_motion = ROS2MotionService(ros2_service, motion_control)
 
 _odom_reset_sequence = 0
 
@@ -889,6 +891,35 @@ def handle_motor_command(sid, message):
             # -----------------------------------------
             # 11.1 安全停止
             # -----------------------------------------
+
+            if (
+                command in (
+                    "motor.disable",
+                    "motor.stop_all",
+                    "motor.stop",
+                    "chassis.stop"
+                )
+                and motion_control.get_status()["source"] == "ros2"
+            ):
+
+                result = motion_control.disable_and_release(
+                    "webui_stop"
+                )
+
+                return create_command_ack(
+                    command,
+                    True,
+                    {
+                        **result,
+                        "enabled": False,
+                        "motor_id": payload.get("motor_id"),
+                        "pwm": 0,
+                        "motors": {
+                            "M1": {"pwm": 0},
+                            "M2": {"pwm": 0}
+                        }
+                    }
+                )
 
             if command == "motor.disable":
 
@@ -1781,8 +1812,65 @@ def get_motion_status():
 
     return {
         "success": True,
-        "motion": motion_control.get_status()
+        "motion": motion_control.get_status(),
+        "ros2_motion": ros2_motion.status()
     }
+
+
+def arm_ros2_motion(payload: dict):
+
+    if (
+        not ros2_motion.authorized(payload)
+        or payload.get("confirm") is not True
+    ):
+
+        return {
+            "success": False,
+            "message": "Explicit authorization required."
+        }
+
+    with _control_lock:
+
+        if _odom_reset_status["state"] == "pending":
+
+            return {
+                "success": False,
+                "message": "Odometry reset pending."
+            }
+
+        try:
+
+            return {
+                "success": True,
+                "ros2_motion": ros2_motion.arm()
+            }
+
+        except Exception as error:
+
+            return {
+                "success": False,
+                "message": str(error)
+            }
+
+
+def disarm_ros2_motion(payload: dict):
+
+    # 停止操作无需授权令牌
+    # 但不能抢占 WEBUI 的控制权
+
+    try:
+
+        return {
+            "success": True,
+            "ros2_motion": ros2_motion.disarm()
+        }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
 
 
 def initialize_webui():
@@ -1793,6 +1881,18 @@ def initialize_webui():
     ui.expose_api("GET", "/api/ros2/status", get_ros2_status)
 
     ui.expose_api("GET", "/api/motion/status", get_motion_status)
+
+    ui.expose_api(
+        "POST",
+        "/api/motion/ros2/arm",
+        arm_ros2_motion
+    )
+
+    ui.expose_api(
+        "POST",
+        "/api/motion/ros2/disarm",
+        disarm_ros2_motion
+    )
 
     ui.on_connect(handle_connect)
 
@@ -1918,26 +2018,34 @@ def main():
     ros2_service.start()
 
     try:
+        ros2_motion.start()
         App.run(
             user_loop=user_loop
         )
     finally:
 
         try:
-
-            if motion_control.is_claimed():
-
-                motion_control.disable_and_release(
-                    "application_shutdown"
-                )
-
-        except Exception:
-
-            logger.exception("Shutdown safety stop failed.")
-
+            ros2_motion.stop()
         finally:
+            shutdown_motion()
 
-            ros2_service.stop()
+
+def shutdown_motion():
+    try:
+
+        if motion_control.is_claimed():
+
+            motion_control.disable_and_release(
+                "application_shutdown"
+            )
+
+    except Exception:
+
+        logger.exception("Shutdown safety stop failed.")
+
+    finally:
+
+        ros2_service.stop()
 
 
 if __name__ == "__main__":

@@ -205,6 +205,80 @@ class MotionControlService:
 
                 self._clear_owner()
 
+    def apply_ros2(self, owner, read_command):
+        """
+        执行最新有效 ROS2 运动指令。
+
+        MCU 心跳与速度指令分别刷新。
+        禁止过期指令及重复指令持续驱动机器人。
+        """
+
+        with self.lock:
+
+            self.require(
+                self.SOURCE_ROS2,
+                owner
+            )
+
+            command = read_command()
+
+            if command is None:
+
+                raise RuntimeError(
+                    "No new ROS2 command"
+                )
+
+            # 刷新 MCU 通用运动控制心跳
+
+            self._mcu.keepalive()
+
+            # RPC 调用后重新读取最新速度
+            # 防止执行已经过期的指令
+
+            command = read_command()
+
+            if command is None:
+
+                raise RuntimeError(
+                    "ROS2 command unavailable after heartbeat"
+                )
+
+            self.require(
+                self.SOURCE_ROS2,
+                owner
+            )
+
+            if (
+                time.monotonic() - command["received_at"]
+                >= self._timeouts[self.SOURCE_ROS2]
+            ):
+
+                raise RuntimeError(
+                    "ROS2 command expired before dispatch"
+                )
+
+            self._mcu.set_chassis_velocity(
+                command["linear_mmps"],
+                command["angular_radps"],
+                False
+            )
+
+            if (
+                time.monotonic() - command["received_at"]
+                >= self._timeouts[self.SOURCE_ROS2]
+            ):
+
+                raise RuntimeError(
+                    "ROS2 command expired during RPC"
+                )
+
+            # 以消息实际接收时间作为控制权心跳时间
+
+            self._last_seen = command["received_at"]
+
+            return command
+
+
     def check_timeout(self):
 
         with self.lock:
