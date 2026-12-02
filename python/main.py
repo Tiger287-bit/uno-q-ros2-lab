@@ -6,7 +6,6 @@
 import logging
 import time
 
-from threading import RLock
 
 from arduino.app_utils import App
 from arduino.app_bricks.web_ui import WebUI
@@ -35,6 +34,7 @@ from services.wheel_imu_ekf import WheelImuEKF, finite
 
 from services.odom_origin import OdomOrigin
 from services.ros2_service import ROS2Service
+from services.motion_control_service import MotionControlService
 
 from services.encoder_telemetry_service import (
     EncoderTelemetryService,
@@ -91,11 +91,13 @@ _last_telemetry_error_key = None
 _latest_telemetry = None
 _latest_telemetry_at = 0.0
 
-_control_lock = RLock()
+motion_control = MotionControlService(
+    mcu_service,
+    webui_timeout_s=CONTROLLER_TIMEOUT,
+    ros2_timeout_s=0.3
+)
 
-_controller_sid = None
-
-_controller_last_seen = 0.0
+_control_lock = motion_control.lock
 
 _odom_reset_sequence = 0
 
@@ -171,124 +173,30 @@ def create_command_ack(
 # 5. 客户端运动控制权管理
 # =====================================================
 
-def release_controller():
-    """
-    @description : 清除当前客户端控制权
-    """
-
-    global _controller_sid
-    global _controller_last_seen
-
-    _controller_sid = None
-
-    _controller_last_seen = 0.0
-
-
 def require_controller(sid):
-    """
-    @description : 检查客户端是否拥有有效控制权
-    @param sid : Socket.IO 客户端 ID
-    """
 
-    if (
-        _controller_sid is None
-        or sid != _controller_sid
-    ):
-        raise RuntimeError(
-            "Current client does not own motion control."
-        )
-
-    elapsed = (
-        time.monotonic() - _controller_last_seen
+    return motion_control.require(
+        "webui",
+        sid
     )
-
-    if elapsed >= CONTROLLER_TIMEOUT:
-
-        raise RuntimeError(
-            "Motion control lease expired."
-        )
 
 
 def disable_and_release():
-    """
-    @description : 关闭驱动器并释放控制权
-    @return : 驱动器关闭结果
-    """
 
-    try:
-
-        return mcu_service.disable_driver()
-
-    finally:
-
-        release_controller()
+    return motion_control.disable_and_release()
 
 
 def enable_controller(sid):
-    """
-    @description : 获取控制权并使能驱动器
-    @param sid : Socket.IO 客户端 ID
-    @return : 执行结果
-    """
 
-    global _controller_sid
-    global _controller_last_seen
-
-    if _controller_sid is not None:
-
-        elapsed = (
-            time.monotonic() - _controller_last_seen
-        )
-
-        if (
-            _controller_sid != sid
-            and elapsed < CONTROLLER_TIMEOUT
-        ):
-            raise RuntimeError(
-                "Another client owns motion control."
-            )
-
-        if elapsed >= CONTROLLER_TIMEOUT:
-
-            disable_and_release()
-
-    result = mcu_service.enable_driver()
-
-    _controller_sid = sid
-
-    _controller_last_seen = time.monotonic()
-
-    return result
+    return motion_control.acquire(
+        "webui",
+        sid
+    )
 
 
 def check_controller_timeout():
-    """
-    @description : 主动检查控制权超时及 MCU 状态
-    """
 
-    with _control_lock:
-
-        if _controller_sid is None:
-            return
-
-        expired = (
-            time.monotonic() - _controller_last_seen
-            >= CONTROLLER_TIMEOUT
-        )
-
-        if not expired and mcu_service.is_ready():
-            return
-
-        try:
-
-            disable_and_release()
-
-        except Exception as error:
-
-            logger.warning(
-                "Controller safety stop failed: %s",
-                error
-            )
+    motion_control.check_timeout()
 
 
 # =====================================================
@@ -334,7 +242,7 @@ def handle_disconnect(sid):
 
     with _control_lock:
 
-        if sid != _controller_sid:
+        if not motion_control.owns("webui", sid):
             return
 
         try:
@@ -413,13 +321,10 @@ def handle_motion_heartbeat(sid, message):
     @return : 心跳确认消息
     """
 
-    global _controller_last_seen
-
     with _control_lock:
 
-        if (
-            _controller_sid is None
-            or sid != _controller_sid
+        if not motion_control.owns(
+            "webui", sid
         ):
             return create_message(
                 "motion.heartbeat.ack",
@@ -428,11 +333,7 @@ def handle_motion_heartbeat(sid, message):
 
         try:
 
-            require_controller(sid)
-
-            mcu_service.keepalive()
-
-            _controller_last_seen = time.monotonic()
+            motion_control.heartbeat_webui(sid)
 
             success = True
 
@@ -465,9 +366,8 @@ def handle_motion_release(sid, message):
 
     with _control_lock:
 
-        if (
-            _controller_sid is None
-            or sid != _controller_sid
+        if not motion_control.owns(
+            "webui", sid
         ):
             return create_message(
                 "motion.release.ack",
@@ -666,7 +566,7 @@ def can_reset_odom(telemetry, raw_odom):
 
         return "Raw odometry is invalid."
 
-    if _controller_sid is not None:
+    if motion_control.is_claimed():
 
         return "Release motion control first."
 
@@ -1200,7 +1100,7 @@ def handle_motor_command(sid, message):
 
             if command == "pid.set_gains":
 
-                if _controller_sid is not None:
+                if motion_control.is_claimed():
                     require_controller(sid)
 
                 motor_id = payload.get("motor_id")
@@ -1248,7 +1148,7 @@ def handle_motor_command(sid, message):
 
             if command == "pid.set_deadzone_feedforward":
 
-                if _controller_sid is not None:
+                if motion_control.is_claimed():
                     require_controller(sid)
 
                 counts = mcu_service.get_encoder_counts()
@@ -1309,7 +1209,7 @@ def handle_motor_command(sid, message):
 
             if command == "chassis.set_heading_pid":
 
-                if _controller_sid is not None:
+                if motion_control.is_claimed():
                     require_controller(sid)
 
                 counts = mcu_service.get_encoder_counts()
@@ -1877,12 +1777,22 @@ def get_ros2_status():
     }
 
 
+def get_motion_status():
+
+    return {
+        "success": True,
+        "motion": motion_control.get_status()
+    }
+
+
 def initialize_webui():
     """
     @description : 注册 WebUI 事件及 HTTP 接口
     """
 
     ui.expose_api("GET", "/api/ros2/status", get_ros2_status)
+
+    ui.expose_api("GET", "/api/motion/status", get_motion_status)
 
     ui.on_connect(handle_connect)
 
@@ -2012,7 +1922,22 @@ def main():
             user_loop=user_loop
         )
     finally:
-        ros2_service.stop()
+
+        try:
+
+            if motion_control.is_claimed():
+
+                motion_control.disable_and_release(
+                    "application_shutdown"
+                )
+
+        except Exception:
+
+            logger.exception("Shutdown safety stop failed.")
+
+        finally:
+
+            ros2_service.stop()
 
 
 if __name__ == "__main__":
