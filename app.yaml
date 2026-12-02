@@ -2,5 +2,8 @@ name: ros2_test
 description: ROS2 base
 ports: []
 bricks:
-- arduino:web_ui: {}
-icon: 😀
+  - arduino:web_ui: {}
+  - ros2_bridge:
+      variables:
+        ROSBRIDGE_URL: "ws://ros2:9090"
+icon: "😀"

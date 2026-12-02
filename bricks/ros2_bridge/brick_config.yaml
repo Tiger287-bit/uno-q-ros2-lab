@@ -1,0 +1,23 @@
+id: ros2_bridge
+
+name: ROS 2 Bridge
+
+description: >
+  ROS 2 Jazzy Docker service
+  with rosbridge WebSocket interface.
+
+supported_boards:
+  - unoq
+  - ventunoq
+
+variables:
+
+  - name: ROSBRIDGE_URL
+
+    description: >
+      Internal WebSocket URL
+      of the ROS bridge service.
+
+    default_value: "ws://ros2:9090"
+
+    hidden: true

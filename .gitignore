@@ -1,11 +1,21 @@
-if [ ! -f .gitignore ]; then
-cat > .gitignore <<'EOF'
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .pytest_cache/
+
+# Arduino App Lab
+.cache/
+
+# ROS 2 workspace
+build/
+install/
+log/
+
+# Python package
+dist/
+*.egg-info/
 
 # Environment
 .env
@@ -16,10 +26,6 @@ venv/
 *.log
 logs/
 
-# Build
-build/
-dist/
-
 # Node.js
 node_modules/
 
@@ -29,5 +35,3 @@ node_modules/
 # OS
 .DS_Store
 Thumbs.db
-EOF
-fi
