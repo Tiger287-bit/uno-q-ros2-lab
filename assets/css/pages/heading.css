@@ -1,0 +1,191 @@
+/**
+ * @description : 航向调试页面样式
+ */
+
+/* =====================================================
+   1. 航向实时参数
+   ===================================================== */
+
+.heading-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.heading-summary > div {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg-card, transparent);
+}
+
+.heading-summary span {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.heading-summary strong {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.heading-summary small {
+    margin-left: 5px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+
+/* =====================================================
+   2. 实时曲线
+   ===================================================== */
+
+.heading-chart {
+    min-width: 0;
+    margin-top: 16px;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.heading-chart h4 {
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.heading-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 12px;
+}
+
+.heading-grid-line {
+    stroke: var(--color-border, #30363d);
+    stroke-width: 1;
+    opacity: 0.7;
+}
+
+.heading-axis-label {
+    fill: var(--color-text-muted, #8b949e);
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.heading-line-actual {
+    stroke: #58a6ff;
+}
+
+.heading-line-target {
+    stroke: #d29922;
+    stroke-dasharray: 6 5;
+}
+
+.heading-line-correction {
+    stroke: #3fb950;
+}
+
+
+/* =====================================================
+   3. 曲线图例
+   ===================================================== */
+
+.heading-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 10px;
+    font-size: 12px;
+}
+
+.heading-chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-secondary);
+}
+
+.heading-chart-legend span::before {
+    display: inline-block;
+    width: 22px;
+    border-top: 2px solid;
+    content: "";
+}
+
+.heading-chart-legend .legend-actual::before {
+    border-color: #58a6ff;
+}
+
+.heading-chart-legend .legend-target::before {
+    border-color: #d29922;
+    border-top-style: dashed;
+}
+
+.heading-chart-legend .legend-correction::before {
+    border-color: #3fb950;
+}
+
+
+/* =====================================================
+   4. 航向调参控件
+   ===================================================== */
+
+.heading-page input[type="number"] {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 12px;
+    color: var(--color-text-primary);
+    background: var(--color-bg-card, transparent);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.heading-page input[type="number"]:focus {
+    border-color: #58a6ff;
+    outline: none;
+}
+
+.heading-page input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.heading-page [data-heading-only] label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.heading-page .heading-chart-panel {
+    min-width: 0;
+}
+
+
+/* =====================================================
+   5. 响应式布局
+   ===================================================== */
+
+@media (max-width: 768px) {
+
+    .heading-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .heading-summary strong {
+        font-size: 19px;
+    }
+
+    .heading-chart {
+        padding: 10px;
+    }
+
+}

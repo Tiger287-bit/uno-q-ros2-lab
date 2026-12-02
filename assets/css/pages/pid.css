@@ -1,0 +1,868 @@
+/*
+ * @description : Motor PID Lab PID 调试页面样式
+ */
+
+
+/* =====================================================
+   1. 页面布局
+   ===================================================== */
+
+.pid-page-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+}
+
+
+/* =====================================================
+   2. 控制工具栏
+   ===================================================== */
+
+.pid-toolbar {
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-panel);
+}
+
+.pid-toolbar-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.pid-toolbar-header h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.pid-toolbar-header p {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.pid-status-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pid-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.pid-system-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+}
+
+.pid-system-metrics > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.pid-system-metrics strong {
+    font-family: var(--font-family-mono);
+    font-size: 13px;
+    color: var(--color-text-primary);
+}
+
+
+/* =====================================================
+   3. 死区前馈参数区块
+   ===================================================== */
+
+.pid-feedforward-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.pid-feedforward-panel .pid-toolbar-header {
+    margin-bottom: 0;
+}
+
+.pid-feedforward-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.pid-feedforward-grid .pid-input-field {
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+}
+
+.pid-feedforward-grid .pid-input-field > span {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.pid-feedforward-grid .pid-input-field input {
+    height: 46px;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.pid-feedforward-grid .pid-input-field input:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.pid-feedforward-panel .pid-active-gains {
+    margin-top: 0;
+}
+
+.pid-feedforward-info {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.pid-feedforward-info-item {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+}
+
+.pid-feedforward-info-item > span {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+}
+
+.pid-feedforward-info-item > strong {
+    font-family: var(--font-family-mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.pid-feedforward-panel .pid-card-actions {
+    margin-top: 0;
+}
+
+.pid-feedforward-panel .pid-field-note {
+    margin-top: 0;
+}
+
+
+/* =====================================================
+   4. 双轮 PID 卡片布局
+   ===================================================== */
+
+.pid-wheel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.pid-motor-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-panel);
+}
+
+.pid-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 18px;
+}
+
+.pid-card-eyebrow {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--color-text-secondary);
+}
+
+.pid-card-header h3 {
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+
+/* =====================================================
+   5. 控制模式状态
+   ===================================================== */
+
+.pid-mode-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-bg-input);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.pid-mode-badge[data-mode="pid"] {
+    border-color: rgba(57, 197, 187, 0.35);
+    color: var(--color-primary);
+    background: rgba(57, 197, 187, 0.08);
+}
+
+.pid-mode-badge[data-mode="pwm"] {
+    border-color: rgba(245, 158, 11, 0.35);
+    color: var(--color-warning);
+    background: rgba(245, 158, 11, 0.08);
+}
+
+
+/* =====================================================
+   6. 实时指标
+   ===================================================== */
+
+.pid-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.pid-metric {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+}
+
+.pid-metric-label {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.pid-metric-content {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pid-metric-content strong {
+    font-family: var(--font-family-mono);
+    font-size: 25px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.pid-metric-content > span {
+    font-size: 11px;
+    color: var(--color-text-muted);
+}
+
+.pid-metric:nth-child(1) strong {
+    color: var(--color-target-speed);
+}
+
+.pid-metric:nth-child(2) strong {
+    color: var(--color-primary);
+}
+
+.pid-metric:nth-child(3) strong {
+    color: var(--color-speed-error);
+}
+
+
+/* =====================================================
+   7. 调试控制区域
+   ===================================================== */
+
+.pid-control-section {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-border);
+}
+
+.pid-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.pid-section-heading h3,
+.pid-section-heading h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.pid-section-heading > span {
+    font-size: 11px;
+    color: var(--color-text-muted);
+}
+
+.pid-target-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+}
+
+.pid-gain-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.pid-input-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pid-input-field > span {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.pid-input-field input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    outline: none;
+    background: var(--color-bg-input);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: 15px;
+    transition: border-color var(--transition-fast);
+}
+
+.pid-input-field input:focus {
+    border-color: var(--color-primary);
+}
+
+.pid-field-note {
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--color-text-muted);
+}
+
+.pid-active-gains {
+    margin-top: 12px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-input);
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.pid-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.pid-card-actions button {
+    flex: 1 1 auto;
+}
+
+
+/* =====================================================
+   8. 实时曲线
+   ===================================================== */
+
+.pid-chart-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-border);
+}
+
+.pid-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.pid-chart-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+}
+
+.pid-chart-legend > span::before {
+    display: block;
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    content: "";
+}
+
+.pid-legend-target::before {
+    background: var(--color-target-speed);
+}
+
+.pid-legend-actual::before {
+    background: var(--color-primary);
+}
+
+.pid-legend-pwm::before {
+    background: var(--color-motor-right);
+}
+
+.pid-chart {
+    display: block;
+    width: 100%;
+    height: 220px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+}
+
+.pid-chart-small {
+    height: 160px;
+}
+
+
+/* =====================================================
+   9. 安全提示
+   ===================================================== */
+
+.pid-safety-note {
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--color-text-muted);
+}
+
+
+/* =====================================================
+   10. 响应式布局
+   ===================================================== */
+
+@media (max-width: 1200px) {
+
+    .pid-wheel-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pid-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+}
+
+
+@media (max-width: 768px) {
+
+    .pid-toolbar,
+    .pid-motor-card {
+        padding: 14px;
+    }
+
+    .pid-wheel-grid {
+        gap: 14px;
+    }
+
+    .pid-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pid-metric-content strong {
+        font-size: 21px;
+    }
+
+    .pid-target-row {
+        grid-template-columns: 1fr;
+    }
+
+    .pid-toolbar-actions button {
+        flex: 1 1 auto;
+    }
+
+    .pid-system-metrics {
+        gap: 12px;
+    }
+
+    .pid-feedforward-grid {
+        gap: 10px;
+    }
+
+    .pid-feedforward-grid .pid-input-field {
+        padding: 12px;
+    }
+
+    .pid-feedforward-info {
+        grid-template-columns: 1fr;
+    }
+
+    .pid-chart {
+        height: 190px;
+    }
+
+    .pid-chart-small {
+        height: 150px;
+    }
+
+}
+
+
+@media (max-width: 420px) {
+
+    .pid-feedforward-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+/* =====================================================
+   11. PID 双栏调试工作区
+   ===================================================== */
+
+#page-pid .pid-workspace {
+    display: grid;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    align-items: start;
+
+    gap: 14px;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+
+/* =====================================================
+   12. 左侧控制区域
+   ===================================================== */
+
+.pid-controls-column {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+    min-width: 0;
+}
+
+.pid-controls-column .pid-wheel-grid {
+    display: grid;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 14px;
+}
+
+.pid-controls-column .pid-toolbar,
+.pid-controls-column .pid-motor-card {
+    padding: 16px;
+}
+
+.pid-controls-column .pid-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 8px;
+}
+
+.pid-controls-column .pid-metric {
+    padding: 12px;
+}
+
+.pid-controls-column .pid-metric-content strong {
+    font-size: 22px;
+}
+
+.pid-controls-column .pid-feedforward-info {
+    gap: 8px;
+}
+
+.pid-controls-column .pid-feedforward-info-item {
+    padding: 10px;
+}
+
+.pid-controls-column .pid-toolbar-actions button {
+    flex: 1 1 auto;
+}
+
+
+/* =====================================================
+   13. 右侧实时曲线区域
+   ===================================================== */
+
+.pid-chart-sidebar {
+    min-width: 0;
+
+    padding: 12px;
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-lg);
+
+    background: var(--color-bg-panel);
+}
+
+.pid-workspace-chart-header {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    margin-bottom: 12px;
+}
+
+.pid-workspace-chart-header h3 {
+    font-size: 16px;
+
+    font-weight: 600;
+
+    color: var(--color-text-primary);
+}
+
+.pid-workspace-chart-header p {
+    margin-top: 3px;
+
+    font-size: 11px;
+
+    color: var(--color-text-secondary);
+}
+
+.pid-chart-follow-label {
+    display: none;
+
+    color: var(--color-primary);
+
+    font-size: 11px;
+
+    white-space: nowrap;
+}
+
+
+/* =====================================================
+   14. 四张曲线采用 2×2 网格
+   ===================================================== */
+
+.pid-workspace-chart-grid {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+}
+
+.pid-workspace-chart-card {
+    min-width: 0;
+
+    margin: 0;
+
+    padding: 10px;
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-md);
+
+    background: var(--color-bg-input);
+}
+
+.pid-workspace-chart-card .pid-section-heading {
+    margin-bottom: 8px;
+}
+
+.pid-workspace-chart-card .pid-section-heading h4 {
+    font-size: 13px;
+}
+
+.pid-workspace-chart-card .pid-chart-legend {
+    gap: 8px;
+
+    margin-bottom: 8px;
+}
+
+.pid-workspace-chart-card .pid-chart-legend > span {
+    font-size: 10px;
+}
+
+#page-pid .pid-workspace-chart-card .pid-chart {
+    width: 100%;
+
+    height: 200px;
+
+    min-width: 0;
+}
+
+
+/* =====================================================
+   15. 桌面端吸顶布局
+   ===================================================== */
+
+@media (min-width: 1150px) {
+
+    /*
+     * 仅在 PID 页面激活时限制应用高度，
+     * 让 app-content 成为实际滚动容器。
+     *
+     * 避免祖先元素 overflow 导致 sticky 失效。
+     */
+
+    .app-shell:has(#page-pid:not([hidden])) {
+        height: 100vh;
+
+        height: 100dvh;
+
+        min-height: 0;
+    }
+
+    .app-shell:has(#page-pid:not([hidden])) .app-main {
+        min-height: 0;
+    }
+
+    .app-shell:has(#page-pid:not([hidden])) .app-sidebar {
+        min-height: 0;
+    }
+
+    .app-content:has(#page-pid:not([hidden])) {
+        min-height: 0;
+
+        padding: 16px;
+
+        overflow-y: auto;
+    }
+
+    .page-container:has(#page-pid:not([hidden])) {
+        margin-left: 0;
+
+        margin-right: auto;
+    }
+
+    /*
+     * 左侧约 40%，右侧约 60%。
+     * 缩小两栏之间的间距。
+     */
+
+    #page-pid .pid-workspace {
+        grid-template-columns:
+            minmax(330px, 2fr)
+            minmax(0, 3fr);
+
+        gap: 14px;
+    }
+
+    /*
+     * 右侧曲线跟随页面滚动，
+     * 到达顶部后固定在可视区域。
+     */
+
+    #page-pid .pid-chart-sidebar {
+        position: sticky;
+
+        top: 8px;
+
+        align-self: start;
+
+        max-height: calc(
+            100dvh - var(--header-height) - 32px
+        );
+
+        overflow-y: auto;
+    }
+
+    #page-pid .pid-chart-follow-label {
+        display: inline-block;
+    }
+
+    /*
+     * 根据屏幕高度调整图表尺寸，
+     * 尽量同时显示四张曲线。
+     */
+
+    #page-pid .pid-workspace-chart-card .pid-chart {
+        height: clamp(
+            120px,
+            calc((100vh - 300px) / 2),
+            220px
+        );
+
+        height: clamp(
+            120px,
+            calc((100dvh - 300px) / 2),
+            220px
+        );
+    }
+
+}
+
+
+/* =====================================================
+   16. 窄屏幕兼容
+   ===================================================== */
+
+@media (max-width: 1149px) {
+
+    .pid-chart-sidebar {
+        position: static;
+
+        max-height: none;
+
+        overflow: visible;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .pid-workspace-chart-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #page-pid .pid-workspace-chart-card .pid-chart {
+        height: 190px;
+    }
+
+    .pid-controls-column .pid-feedforward-info {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}

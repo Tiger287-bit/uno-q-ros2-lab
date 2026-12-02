@@ -1,0 +1,757 @@
+
+/*
+ * @description : Motor PID Lab - Connection Lab 页面样式
+ *                负责通信连接、状态监控、JSON 测试及消息日志展示
+ */
+
+
+/* =========================================
+   1. 页面基础配置
+   ========================================= */
+
+.connection-page {
+
+    --connection-bg: #0d141e;
+
+    --connection-surface: #161f2b;
+
+    --connection-surface-hover: #1b2735;
+
+    --connection-border: #293849;
+
+    --connection-primary: #36c5bd;
+
+    --connection-primary-hover: #50d8cf;
+
+    --connection-text: #e6edf5;
+
+    --connection-muted: #91a3b8;
+
+    --connection-success: #2ecc91;
+
+    --connection-warning: #f2b84b;
+
+    --connection-danger: #ef6464;
+
+    min-width: 0;
+
+    color: var(--connection-text);
+
+}
+
+
+.connection-page[hidden] {
+
+    display: none !important;
+
+}
+
+
+.connection-page-body {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 22px;
+
+    width: 100%;
+
+    min-width: 0;
+
+}
+
+
+/* =========================================
+   2. 通信状态卡片布局
+   ========================================= */
+
+.connection-status-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+    gap: 16px;
+
+    width: 100%;
+
+}
+
+
+.connection-status-card {
+
+    position: relative;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 12px;
+
+    min-width: 0;
+
+    padding: 20px;
+
+    background: var(--connection-surface);
+
+    border: 1px solid var(--connection-border);
+
+    border-radius: 10px;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease;
+
+}
+
+
+.connection-status-card:hover {
+
+    background: var(--connection-surface-hover);
+
+    border-color: #3b536a;
+
+}
+
+
+.connection-status-label {
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    letter-spacing: 0.08em;
+
+    color: var(--connection-muted);
+
+    text-transform: uppercase;
+
+}
+
+
+.connection-status-title {
+
+    font-size: 20px;
+
+    font-weight: 650;
+
+    line-height: 1.4;
+
+    color: var(--connection-text);
+
+    overflow-wrap: anywhere;
+
+}
+
+
+.connection-status-description {
+
+    font-size: 12px;
+
+    line-height: 1.6;
+
+    color: var(--connection-muted);
+
+}
+
+
+.connection-metric {
+
+    font-family:
+        "SFMono-Regular",
+        Consolas,
+        "Liberation Mono",
+        monospace;
+
+    font-size: 23px;
+
+    font-weight: 600;
+
+    font-variant-numeric: tabular-nums;
+
+    color: var(--connection-primary);
+
+}
+
+
+/* =========================================
+   3. 通用通信卡片
+   ========================================= */
+
+.connection-card {
+
+    min-width: 0;
+
+    padding: 22px;
+
+    background: var(--connection-surface);
+
+    border: 1px solid var(--connection-border);
+
+    border-radius: 10px;
+
+}
+
+
+.connection-card-header {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 16px;
+
+    margin-bottom: 22px;
+
+}
+
+
+.connection-card-title {
+
+    margin: 0;
+
+    font-size: 16px;
+
+    font-weight: 650;
+
+    color: var(--connection-text);
+
+}
+
+
+.connection-card-description {
+
+    margin-top: 5px;
+
+    font-size: 12px;
+
+    line-height: 1.5;
+
+    color: var(--connection-muted);
+
+}
+
+
+/* =========================================
+   4. 输入表单
+   ========================================= */
+
+.connection-field {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 9px;
+
+    min-width: 0;
+
+    margin-bottom: 18px;
+
+}
+
+
+.connection-label {
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--connection-text);
+
+}
+
+
+.connection-input {
+
+    width: 100%;
+
+    min-width: 0;
+
+    height: 42px;
+
+    padding: 0 13px;
+
+    color: var(--connection-text);
+
+    font-family:
+        "SFMono-Regular",
+        Consolas,
+        monospace;
+
+    font-size: 13px;
+
+    background: #0e1621;
+
+    border: 1px solid var(--connection-border);
+
+    border-radius: 7px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+
+}
+
+
+.connection-input::placeholder {
+
+    color: #63758a;
+
+}
+
+
+.connection-input:hover {
+
+    border-color: #435a70;
+
+}
+
+
+.connection-input:focus {
+
+    border-color: var(--connection-primary);
+
+    box-shadow:
+        0 0 0 3px rgba(54, 197, 189, 0.12);
+
+}
+
+
+.connection-help {
+
+    font-size: 12px;
+
+    line-height: 1.6;
+
+    color: var(--connection-muted);
+
+}
+
+
+/* =========================================
+   5. 操作按钮
+   ========================================= */
+
+.connection-actions {
+
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin-top: 18px;
+
+}
+
+
+.connection-button {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    min-width: 100px;
+
+    min-height: 38px;
+
+    padding: 0 16px;
+
+    font-family: inherit;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--connection-text);
+
+    background: #263446;
+
+    border: 1px solid #35485e;
+
+    border-radius: 7px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+
+}
+
+
+.connection-button:hover:not(:disabled) {
+
+    background: #34465c;
+
+    border-color: #526a83;
+
+}
+
+
+.connection-button:active:not(:disabled) {
+
+    transform: translateY(1px);
+
+}
+
+
+.connection-button:disabled {
+
+    opacity: 0.45;
+
+    cursor: not-allowed;
+
+}
+
+
+.connection-button-primary {
+
+    color: #071b1a;
+
+    background: var(--connection-primary);
+
+    border-color: var(--connection-primary);
+
+}
+
+
+.connection-button-primary:hover:not(:disabled) {
+
+    color: #071b1a;
+
+    background: var(--connection-primary-hover);
+
+    border-color: var(--connection-primary-hover);
+
+}
+
+
+.connection-button-secondary {
+
+    color: var(--connection-text);
+
+    background: transparent;
+
+    border-color: var(--connection-border);
+
+}
+
+
+/* =========================================
+   6. JSON 测试输入框
+   ========================================= */
+
+.connection-textarea {
+
+    display: block;
+
+    width: 100%;
+
+    min-height: 160px;
+
+    padding: 14px;
+
+    resize: vertical;
+
+    color: #b8d9d5;
+
+    font-family:
+        "SFMono-Regular",
+        Consolas,
+        "Liberation Mono",
+        monospace;
+
+    font-size: 13px;
+
+    line-height: 1.7;
+
+    tab-size: 4;
+
+    background: #0b121b;
+
+    border: 1px solid var(--connection-border);
+
+    border-radius: 8px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+
+}
+
+
+.connection-textarea:focus {
+
+    border-color: var(--connection-primary);
+
+    box-shadow:
+        0 0 0 3px rgba(54, 197, 189, 0.1);
+
+}
+
+
+.connection-textarea::placeholder {
+
+    color: #60758b;
+
+}
+
+
+/* =========================================
+   7. 通信日志
+   ========================================= */
+
+.connection-log-list {
+
+    width: 100%;
+
+    min-height: 180px;
+
+    max-height: 360px;
+
+    padding: 12px;
+
+    overflow-x: hidden;
+
+    overflow-y: auto;
+
+    color: #b8c8d9;
+
+    font-family:
+        "SFMono-Regular",
+        Consolas,
+        "Liberation Mono",
+        monospace;
+
+    font-size: 12px;
+
+    line-height: 1.7;
+
+    background: #0b121b;
+
+    border: 1px solid var(--connection-border);
+
+    border-radius: 8px;
+
+    scrollbar-width: thin;
+
+    scrollbar-color: #40536a #0b121b;
+
+}
+
+
+.connection-log-list:empty::before {
+
+    display: block;
+
+    padding: 50px 12px;
+
+    color: #71849a;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    text-align: center;
+
+    content: "等待通信消息...";
+
+}
+
+
+.connection-log-list > * {
+
+    padding: 9px 8px;
+
+    border-bottom: 1px solid rgba(75, 98, 124, 0.2);
+
+    overflow-wrap: anywhere;
+
+}
+
+
+.connection-log-list > *:last-child {
+
+    border-bottom: none;
+
+}
+
+
+.connection-log-list pre {
+
+    max-width: 100%;
+
+    margin: 6px 0;
+
+    white-space: pre-wrap;
+
+    overflow-wrap: anywhere;
+
+}
+
+
+.connection-log-list code {
+
+    color: #a9d9d3;
+
+    font-family: inherit;
+
+}
+
+
+/* =========================================
+   8. 连接状态辅助颜色
+   ========================================= */
+
+.connection-page .is-connected {
+
+    color: var(--connection-success);
+
+}
+
+
+.connection-page .is-connecting {
+
+    color: var(--connection-warning);
+
+}
+
+
+.connection-page .is-disconnected {
+
+    color: var(--connection-muted);
+
+}
+
+
+.connection-page .is-error {
+
+    color: var(--connection-danger);
+
+}
+
+
+/* =========================================
+   9. 滚动条
+   ========================================= */
+
+.connection-log-list::-webkit-scrollbar {
+
+    width: 7px;
+
+}
+
+
+.connection-log-list::-webkit-scrollbar-track {
+
+    background: #0b121b;
+
+}
+
+
+.connection-log-list::-webkit-scrollbar-thumb {
+
+    background: #40536a;
+
+    border-radius: 10px;
+
+}
+
+
+.connection-log-list::-webkit-scrollbar-thumb:hover {
+
+    background: #58718c;
+
+}
+
+
+/* =========================================
+   10. 响应式布局
+   ========================================= */
+
+@media (max-width: 1100px) {
+
+    .connection-status-grid {
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+    }
+
+}
+
+
+@media (max-width: 640px) {
+
+    .connection-page-body {
+
+        gap: 16px;
+
+    }
+
+    .connection-status-grid {
+
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+
+    }
+
+    .connection-status-card {
+
+        padding: 16px;
+
+    }
+
+    .connection-card {
+
+        padding: 16px;
+
+    }
+
+    .connection-card-header {
+
+        align-items: flex-start;
+
+        flex-direction: column;
+
+    }
+
+    .connection-actions {
+
+        align-items: stretch;
+
+        flex-direction: column;
+
+    }
+
+    .connection-button {
+
+        width: 100%;
+
+    }
+
+    .connection-textarea {
+
+        min-height: 140px;
+
+    }
+
+}

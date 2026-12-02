@@ -1,0 +1,1291 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="description"
+        content="UNO Q Robot Base Motor PID Development Platform"
+    >
+
+    <meta name="theme-color" content="#0d1117">
+
+    <title>Motor PID Lab | UNO Q</title>
+
+    <!-- =====================================
+         Global CSS
+         ===================================== -->
+
+    <link rel="stylesheet" href="./css/variables.css">
+    <link rel="stylesheet" href="./css/reset.css">
+    <link rel="stylesheet" href="./css/layout.css">
+    <link rel="stylesheet" href="./css/components.css">
+    <link rel="stylesheet" href="./css/pages/connection.css">
+
+</head>
+
+<body>
+
+    <!-- =====================================
+         Application Root
+         ===================================== -->
+
+    <div class="app-shell" id="app">
+
+        <!-- =================================
+             Sidebar
+             ================================= -->
+
+        <aside
+            class="app-sidebar"
+            id="app-sidebar"
+            aria-label="主导航"
+        >
+
+            <!-- Brand -->
+
+            <a
+                href="#dashboard"
+                class="sidebar-brand"
+                aria-label="Motor PID Lab 首页"
+            >
+
+                <div class="sidebar-brand-icon">
+
+                    <svg
+                        width="32"
+                        height="32"
+                        viewBox="0 0 32 32"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
+                        <rect
+                            x="3"
+                            y="3"
+                            width="26"
+                            height="26"
+                            rx="7"
+                            stroke="var(--color-primary)"
+                            stroke-width="2"
+                        />
+
+                        <path
+                            d="M10 12H22M10 16H22M10 20H18"
+                            stroke="var(--color-primary)"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        />
+
+                        <circle
+                            cx="23"
+                            cy="21"
+                            r="2"
+                            fill="var(--color-primary)"
+                        />
+
+                    </svg>
+
+                </div>
+
+                <div class="sidebar-brand-info">
+
+                    <span class="brand-name">
+                        MOTOR PID LAB
+                    </span>
+
+                    <span class="brand-subtitle">
+                        UNO Q · ROBOT BASE
+                    </span>
+
+                </div>
+
+            </a>
+
+
+            <!-- Navigation -->
+
+            <nav class="sidebar-nav">
+
+                <!-- Workspace -->
+
+                <div class="sidebar-nav-group">
+
+                    <p class="sidebar-nav-title">
+                        WORKSPACE
+                    </p>
+
+                    <ul class="sidebar-nav-list">
+
+                        <!-- Dashboard -->
+
+                        <li>
+
+                            <a
+                                href="#dashboard"
+                                class="sidebar-nav-item is-active"
+                                data-route="dashboard"
+                                aria-current="page"
+                            >
+
+                                <span class="sidebar-nav-icon">
+
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                    >
+                                        <rect
+                                            x="3"
+                                            y="3"
+                                            width="8"
+                                            height="8"
+                                            rx="1"
+                                        />
+
+                                        <rect
+                                            x="13"
+                                            y="3"
+                                            width="8"
+                                            height="5"
+                                            rx="1"
+                                        />
+
+                                        <rect
+                                            x="13"
+                                            y="10"
+                                            width="8"
+                                            height="11"
+                                            rx="1"
+                                        />
+
+                                        <rect
+                                            x="3"
+                                            y="13"
+                                            width="8"
+                                            height="8"
+                                            rx="1"
+                                        />
+
+                                    </svg>
+
+                                </span>
+
+                                <span class="sidebar-nav-label">
+                                    系统总览
+                                </span>
+
+                            </a>
+
+                        </li>
+
+
+                        <!-- Motor Control -->
+
+                        <li>
+
+                            <button
+                                type="button"
+                                class="sidebar-nav-item"
+                                data-route="motor"
+                                disabled
+                            >
+
+                                <span class="sidebar-nav-icon">
+
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                    >
+                                        <circle cx="12" cy="12" r="9"/>
+                                        <circle cx="12" cy="12" r="3"/>
+
+                                        <path
+                                            d="M12 3V9M21 12H15M12 21V15M3 12H9"
+                                        />
+
+                                    </svg>
+
+                                </span>
+
+                                <span class="sidebar-nav-label">
+                                    电机控制
+                                </span>
+
+                            </button>
+
+                        </li>
+
+
+                        <!-- PID Tuning -->
+
+                        <li>
+
+                            <button
+                                type="button"
+                                class="sidebar-nav-item"
+                                data-route="pid"
+                                disabled
+                            >
+
+                                <span class="sidebar-nav-icon">
+
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                    >
+                                        <path d="M3 17L8 12L12 15L21 5"/>
+                                        <path d="M15 5H21V11"/>
+
+                                    </svg>
+
+                                </span>
+
+                                <span class="sidebar-nav-label">
+                                    PID 调试
+                                </span>
+
+                            </button>
+
+                        </li>
+
+                    </ul>
+
+                </div>
+
+
+                <!-- System -->
+
+                <div class="sidebar-nav-group">
+
+                    <p class="sidebar-nav-title">
+                        SYSTEM
+                    </p>
+
+                    <ul class="sidebar-nav-list">
+
+                        <!-- System Logs -->
+
+                        <li>
+
+                            <button
+                                type="button"
+                                class="sidebar-nav-item"
+                                data-route="logs"
+                                disabled
+                            >
+
+                                <span class="sidebar-nav-icon">
+
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                    >
+                                        <path d="M4 4H20V20H4Z"/>
+                                        <path d="M8 9H16M8 13H16M8 17H13"/>
+
+                                    </svg>
+
+                                </span>
+
+                                <span class="sidebar-nav-label">
+                                    系统日志
+                                </span>
+
+                            </button>
+
+                        </li>
+
+
+                        <!-- Connection Lab -->
+
+                        <li>
+
+                            <a
+                                href="#connection"
+                                class="sidebar-nav-item"
+                                data-route="connection"
+                            >
+
+                                <span class="sidebar-nav-icon">
+
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    >
+                                        <rect
+                                            x="3"
+                                            y="7"
+                                            width="18"
+                                            height="10"
+                                            rx="2"
+                                        />
+
+                                        <path d="M7 12H17"/>
+                                        <path d="M10 9L7 12L10 15"/>
+                                        <path d="M14 9L17 12L14 15"/>
+
+                                    </svg>
+
+                                </span>
+
+                                <span class="sidebar-nav-label">
+                                    通信测试
+                                </span>
+
+                            </a>
+
+                        </li>
+
+                    </ul>
+
+                </div>
+
+            </nav>
+
+
+            <!-- Sidebar Footer -->
+
+            <div class="sidebar-footer">
+
+                <div class="device-info">
+
+                    <span class="device-info-label">
+                        CONNECTED DEVICE
+                    </span>
+
+                    <span class="device-info-name">
+                        Arduino UNO Q
+                    </span>
+
+                    <span class="badge badge-warning">
+
+                        <span class="status-dot"></span>
+
+                        MCU 未连接
+
+                    </span>
+
+                </div>
+
+            </div>
+
+        </aside>
+
+
+        <!-- =================================
+             Main Application
+             ================================= -->
+
+        <div class="app-main">
+
+
+            <!-- =================================
+                 Application Header
+                 ================================= -->
+
+            <header class="app-header">
+
+                <div class="header-left">
+
+                    <div class="header-page-info">
+
+                        <span
+                            class="header-eyebrow"
+                            id="header-eyebrow"
+                        >
+                            WORKSPACE
+                        </span>
+
+                        <h1
+                            class="header-title"
+                            id="header-title"
+                        >
+                            系统总览
+                        </h1>
+
+                    </div>
+
+                </div>
+
+
+                <div class="header-right">
+
+                    <!-- WebUI Status -->
+
+                    <span class="badge badge-success">
+
+                        <span class="status-dot"></span>
+
+                        WebUI 已加载
+
+                    </span>
+
+
+                    <!-- MCU Status -->
+
+                    <span
+                        class="badge badge-warning"
+                        id="mcu-status"
+                    >
+
+                        <span class="status-dot"></span>
+
+                        MCU 未连接
+
+                    </span>
+
+                </div>
+
+            </header>
+
+
+            <!-- =================================
+                 Main Content
+                 ================================= -->
+
+            <main
+                class="app-content"
+                id="main-content"
+            >
+
+                <div
+                    class="page-container"
+                    id="page-container"
+                >
+
+
+                    <!-- =================================
+                         Dashboard Page
+                         ================================= -->
+
+                    <section
+                        class="page-view"
+                        id="page-dashboard"
+                        data-page="dashboard"
+                    >
+
+                        <!-- Page Header -->
+
+                        <div class="page-header">
+
+                            <div class="page-header-info">
+
+                                <span class="page-eyebrow">
+                                    ROBOT BASE / OVERVIEW
+                                </span>
+
+                                <h2 class="page-title">
+                                    底盘控制系统
+                                </h2>
+
+                                <p class="page-description">
+                                    电机驱动、编码器反馈与运动控制调试平台。
+                                </p>
+
+                            </div>
+
+                            <div class="page-header-actions">
+
+                                <span class="badge badge-warning">
+                                    等待 MCU 通信
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- Dashboard Body -->
+
+                        <div class="page-body">
+
+
+                            <!-- Motor Overview -->
+
+                            <section class="layout-grid">
+
+
+                                <!-- M1 Right Wheel -->
+
+                                <article
+                                    class="card motor-card"
+                                    data-motor="M1"
+                                >
+
+                                    <div class="card-header">
+
+                                        <div class="card-heading">
+
+                                            <span class="card-description">
+                                                RIGHT WHEEL
+                                            </span>
+
+                                            <h3 class="card-title">
+                                                M1 · 右轮
+                                            </h3>
+
+                                        </div>
+
+                                        <span class="badge badge-neutral">
+                                            待机
+                                        </span>
+
+                                    </div>
+
+
+                                    <div class="card-body">
+
+                                        <div class="metric-display">
+
+                                            <span
+                                                class="metric-value monospace tabular-nums"
+                                                id="m1-cps"
+                                            >
+                                                --
+                                            </span>
+
+                                            <span class="metric-unit">
+                                                CPS
+                                            </span>
+
+                                        </div>
+
+                                        <p class="card-description">
+                                            编码器实时计数频率
+                                        </p>
+
+                                    </div>
+
+
+                                    <div class="card-footer">
+
+                                        <span class="card-description">
+                                            Encoder Count
+                                        </span>
+
+                                        <strong
+                                            class="metric-secondary monospace"
+                                            id="m1-count"
+                                        >
+                                            --
+                                        </strong>
+
+                                    </div>
+
+                                </article>
+
+
+                                <!-- M2 Left Wheel -->
+
+                                <article
+                                    class="card motor-card"
+                                    data-motor="M2"
+                                >
+
+                                    <div class="card-header">
+
+                                        <div class="card-heading">
+
+                                            <span class="card-description">
+                                                LEFT WHEEL
+                                            </span>
+
+                                            <h3 class="card-title">
+                                                M2 · 左轮
+                                            </h3>
+
+                                        </div>
+
+                                        <span class="badge badge-neutral">
+                                            待机
+                                        </span>
+
+                                    </div>
+
+
+                                    <div class="card-body">
+
+                                        <div class="metric-display">
+
+                                            <span
+                                                class="metric-value monospace tabular-nums"
+                                                id="m2-cps"
+                                            >
+                                                --
+                                            </span>
+
+                                            <span class="metric-unit">
+                                                CPS
+                                            </span>
+
+                                        </div>
+
+                                        <p class="card-description">
+                                            编码器实时计数频率
+                                        </p>
+
+                                    </div>
+
+
+                                    <div class="card-footer">
+
+                                        <span class="card-description">
+                                            Encoder Count
+                                        </span>
+
+                                        <strong
+                                            class="metric-secondary monospace"
+                                            id="m2-count"
+                                        >
+                                            --
+                                        </strong>
+
+                                    </div>
+
+                                </article>
+
+                            </section>
+
+
+                            <!-- System Information -->
+
+                            <section class="layout-grid">
+
+
+                                <!-- Hardware Status -->
+
+                                <article class="card">
+
+                                    <div class="card-header">
+
+                                        <div class="card-heading">
+
+                                            <h3 class="card-title">
+                                                硬件状态
+                                            </h3>
+
+                                            <p class="card-description">
+                                                Hardware Status
+                                            </p>
+
+                                        </div>
+
+                                        <span class="badge badge-warning">
+                                            未获取
+                                        </span>
+
+                                    </div>
+
+
+                                    <div class="card-body">
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                电机驱动
+                                            </span>
+
+                                            <span>
+                                                等待数据
+                                            </span>
+
+                                        </div>
+
+                                        <div class="divider"></div>
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                编码器
+                                            </span>
+
+                                            <span>
+                                                等待数据
+                                            </span>
+
+                                        </div>
+
+                                        <div class="divider"></div>
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                MCU 通信
+                                            </span>
+
+                                            <span>
+                                                未连接
+                                            </span>
+
+                                        </div>
+
+                                    </div>
+
+                                </article>
+
+
+                                <!-- Development Progress -->
+
+                                <article class="card">
+
+                                    <div class="card-header">
+
+                                        <div class="card-heading">
+
+                                            <h3 class="card-title">
+                                                开发进度
+                                            </h3>
+
+                                            <p class="card-description">
+                                                Development Progress
+                                            </p>
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="card-body">
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                电机 PWM
+                                            </span>
+
+                                            <span class="badge badge-success">
+                                                已验证
+                                            </span>
+
+                                        </div>
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                编码器计数
+                                            </span>
+
+                                            <span class="badge badge-success">
+                                                已验证
+                                            </span>
+
+                                        </div>
+
+                                        <div class="info-row">
+
+                                            <span>
+                                                PID 控制
+                                            </span>
+
+                                            <span class="badge badge-neutral">
+                                                待开发
+                                            </span>
+
+                                        </div>
+
+                                    </div>
+
+                                </article>
+
+                            </section>
+
+
+                            <!-- Real-time Telemetry -->
+
+                            <section class="card">
+
+                                <div class="card-header">
+
+                                    <div class="card-heading">
+
+                                        <h3 class="card-title">
+                                            实时数据监控
+                                        </h3>
+
+                                        <p class="card-description">
+                                            Real-time Telemetry
+                                        </p>
+
+                                    </div>
+
+                                    <span class="badge badge-neutral">
+                                        NO DATA
+                                    </span>
+
+                                </div>
+
+
+                                <div class="empty-state">
+
+                                    <div class="empty-state-title">
+                                        等待 MCU 数据
+                                    </div>
+
+                                    <p class="empty-state-description">
+                                        完成 Python Bridge 与 MCU 通信接入后，
+                                        这里将显示左右轮 CPS、RPM 及实时速度曲线。
+                                    </p>
+
+                                </div>
+
+                            </section>
+
+                        </div>
+
+                    </section>
+
+
+
+                    <!-- =================================
+                         Connection Lab Page
+                         ================================= -->
+
+                    <section
+                        class="page-view connection-page"
+                        id="page-connection"
+                        data-page="connection"
+                        hidden
+                        aria-hidden="true"
+                    >
+
+
+                        <!-- =================================
+                             Connection Page Header
+                             ================================= -->
+
+                        <div class="page-header">
+
+                            <div class="page-header-info">
+
+                                <span class="page-eyebrow">
+                                    SYSTEM / COMMUNICATION
+                                </span>
+
+                                <h2 class="page-title">
+                                    通信测试
+                                </h2>
+
+                                <p class="page-description">
+                                    Socket.IO 通信诊断与 MCU 数据交互测试平台。
+                                </p>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- =================================
+                             Connection Page Body
+                             ================================= -->
+
+                        <div class="page-body connection-page-body">
+
+
+                            <!-- =================================
+                                 01. Socket.IO Connection
+                                 ================================= -->
+
+                            <section class="card connection-card">
+
+                                <div class="card-header">
+
+                                    <div class="card-heading">
+
+                                        <span class="card-description">
+                                            CONNECTION MANAGEMENT
+                                        </span>
+
+                                        <h3 class="card-title">
+                                            Socket.IO 连接管理
+                                        </h3>
+
+                                    </div>
+
+                                    <span class="badge badge-neutral">
+                                        SOCKET.IO CLIENT
+                                    </span>
+
+                                </div>
+
+
+                                <div class="card-body">
+
+                                    <!-- Server Address -->
+
+                                    <div class="connection-field">
+
+                                        <label
+                                            class="connection-label"
+                                            for="connection-url"
+                                        >
+                                            Socket.IO Server Address
+                                        </label>
+
+                                        <input
+                                            type="text"
+                                            id="connection-url"
+                                            class="connection-input monospace"
+                                            placeholder="http://192.168.1.100:7000"
+                                            spellcheck="false"
+                                            autocomplete="off"
+                                        >
+
+                                        <p class="connection-help">
+                                            Arduino WebUI Brick Socket.IO 服务地址，默认端口 7000。
+                                        </p>
+
+                                    </div>
+
+
+                                    <!-- Connection Actions -->
+
+                                    <div class="connection-actions">
+
+                                        <button
+                                            type="button"
+                                            class="connection-button connection-button-primary"
+                                            id="connection-connect"
+                                        >
+                                            建立连接
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            class="connection-button connection-button-secondary"
+                                            id="connection-disconnect"
+                                            disabled
+                                        >
+                                            断开连接
+                                        </button>
+
+                                    </div>
+
+                                </div>
+
+                            </section>
+
+
+
+                            <!-- =================================
+                                 02. Connection Status
+                                 ================================= -->
+
+                            <section class="connection-status-grid">
+
+
+                                <!-- Socket.IO Status -->
+
+                                <article class="card connection-status-card">
+
+                                    <div class="card-body">
+
+                                        <span class="connection-status-label">
+                                            TRANSPORT
+                                        </span>
+
+                                        <h3 class="connection-status-title">
+                                            Socket.IO
+                                        </h3>
+
+                                        <span
+                                            class="badge badge-neutral"
+                                            id="connection-socketio-status"
+                                        >
+                                            DISCONNECTED
+                                        </span>
+
+                                        <p class="connection-status-description">
+                                            浏览器与 UNO Q Linux 的通信状态。
+                                        </p>
+
+                                    </div>
+
+                                </article>
+
+
+                                <!-- MCU Status -->
+
+                                <article class="card connection-status-card">
+
+                                    <div class="card-body">
+
+                                        <span class="connection-status-label">
+                                            HARDWARE
+                                        </span>
+
+                                        <h3 class="connection-status-title">
+                                            MCU
+                                        </h3>
+
+                                        <span
+                                            class="badge badge-neutral"
+                                            id="connection-mcu-status"
+                                        >
+                                            MCU DISCONNECTED
+                                        </span>
+
+                                        <p class="connection-status-description">
+                                            UNO Q Linux 与底层 MCU 的连接状态。
+                                        </p>
+
+                                    </div>
+
+                                </article>
+
+
+                                <!-- Reconnect Count -->
+
+                                <article class="card connection-status-card">
+
+                                    <div class="card-body">
+
+                                        <span class="connection-status-label">
+                                            RECONNECT
+                                        </span>
+
+                                        <h3 class="connection-status-title">
+                                            重连次数
+                                        </h3>
+
+                                        <strong
+                                            class="connection-metric monospace"
+                                            id="connection-reconnect-count"
+                                        >
+                                            0
+                                        </strong>
+
+                                        <p class="connection-status-description">
+                                            Socket.IO 自动重连尝试次数。
+                                        </p>
+
+                                    </div>
+
+                                </article>
+
+
+                                <!-- Last Received -->
+
+                                <article class="card connection-status-card">
+
+                                    <div class="card-body">
+
+                                        <span class="connection-status-label">
+                                            TELEMETRY
+                                        </span>
+
+                                        <h3 class="connection-status-title">
+                                            最近接收
+                                        </h3>
+
+                                        <strong
+                                            class="connection-metric monospace"
+                                            id="connection-last-received"
+                                        >
+                                            --
+                                        </strong>
+
+                                        <p class="connection-status-description">
+                                            最近一次收到服务器消息的时间。
+                                        </p>
+
+                                    </div>
+
+                                </article>
+
+                            </section>
+
+
+
+                            <!-- =================================
+                                 03. JSON Message Testing
+                                 ================================= -->
+
+                            <section class="card connection-card">
+
+                                <div class="card-header">
+
+                                    <div class="card-heading">
+
+                                        <span class="card-description">
+                                            MESSAGE TESTING
+                                        </span>
+
+                                        <h3 class="card-title">
+                                            JSON 消息发送
+                                        </h3>
+
+                                    </div>
+
+                                    <span class="badge badge-neutral">
+                                        RAW JSON
+                                    </span>
+
+                                </div>
+
+
+                                <div class="card-body">
+
+                                    <div class="connection-field">
+
+                                        <label
+                                            class="connection-label"
+                                            for="connection-json-input"
+                                        >
+                                            Message Payload
+                                        </label>
+
+                                        <textarea
+                                            id="connection-json-input"
+                                            class="connection-textarea monospace"
+                                            rows="10"
+                                            spellcheck="false"
+                                            placeholder="请输入 JSON 消息..."
+                                        ></textarea>
+
+                                        <p class="connection-help">
+                                            输入合法 JSON 后，通过 Socket.IO 发送给服务器。
+                                        </p>
+
+                                    </div>
+
+
+                                    <div class="connection-actions">
+
+                                        <button
+                                            type="button"
+                                            class="connection-button connection-button-primary"
+                                            id="connection-send-json"
+                                        >
+                                            发送 JSON
+                                        </button>
+
+                                    </div>
+
+                                </div>
+
+                            </section>
+
+
+
+                            <!-- =================================
+                                 04. Communication Log
+                                 ================================= -->
+
+                            <section class="card connection-card">
+
+                                <div class="card-header">
+
+                                    <div class="card-heading">
+
+                                        <span class="card-description">
+                                            COMMUNICATION MONITOR
+                                        </span>
+
+                                        <h3 class="card-title">
+                                            通信日志
+                                        </h3>
+
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        class="connection-button connection-button-secondary"
+                                        id="connection-clear-log"
+                                    >
+                                        清空日志
+                                    </button>
+
+                                </div>
+
+
+                                <div class="card-body">
+
+                                    <div
+                                        class="connection-log-list"
+                                        id="connection-message-log"
+                                        role="log"
+                                        aria-live="polite"
+                                        aria-relevant="additions"
+                                        aria-label="Socket.IO 通信日志"
+                                    >
+
+                                    </div>
+
+                                </div>
+
+                            </section>
+
+
+                        </div>
+
+                    </section>
+
+
+                </div>
+
+            </main>
+
+
+
+            <!-- =================================
+                 Application Footer
+                 ================================= -->
+
+            <footer class="app-footer">
+
+                <span>
+                    MOTOR PID LAB
+                </span>
+
+                <span>
+                    VERSION 0.1.0
+                </span>
+
+            </footer>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =====================================
+         JavaScript Application Entry
+         ===================================== -->
+
+    <script
+        type="module"
+        src="./js/main.js"
+    ></script>
+
+</body>
+
+</html>

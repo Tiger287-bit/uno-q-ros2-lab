@@ -1,0 +1,707 @@
+
+/*
+ * @description         : Motor PID Lab 通用 UI 组件样式
+ *                      : 提供按钮、卡片、表单、徽标、提示框和数据表格
+ */
+
+
+/* =========================================
+   1. Button 按钮组件
+   ========================================= */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+
+    min-height: 40px;
+    padding: 0 var(--spacing-md);
+
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    line-height: 1;
+
+    white-space: nowrap;
+
+    transition:
+        background-color var(--transition-fast),
+        border-color var(--transition-fast),
+        color var(--transition-fast),
+        opacity var(--transition-fast);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+
+/* 主要按钮 */
+
+.btn-primary {
+    background-color: var(--color-primary);
+    color: #0d1717;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+}
+
+
+/* 次要按钮 */
+
+.btn-secondary {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-primary);
+    border-color: var(--color-border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-border);
+    border-color: var(--color-border-hover);
+}
+
+
+/* 危险按钮 */
+
+.btn-danger {
+    background-color: var(--color-danger);
+    color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background-color: #dc2626;
+}
+
+
+/* 文字按钮 */
+
+.btn-ghost {
+    background-color: transparent;
+    color: var(--color-text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-primary);
+}
+
+
+/* 按钮尺寸 */
+
+.btn-sm {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: var(--font-size-xs);
+}
+
+.btn-lg {
+    min-height: 48px;
+    padding: 0 var(--spacing-lg);
+    font-size: var(--font-size-md);
+}
+
+
+/* 图标按钮 */
+
+.btn-icon {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+.btn-icon.btn-sm {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+}
+
+
+/* 按钮组 */
+
+.btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    flex-wrap: wrap;
+}
+
+
+/* =========================================
+   2. Card 卡片组件
+   ========================================= */
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+
+    min-width: 0;
+    padding: var(--spacing-lg);
+
+    background-color: var(--color-bg-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}
+
+
+/* 卡片头部 */
+
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+
+    min-width: 0;
+}
+
+
+/* 卡片标题区域 */
+
+.card-heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+
+    min-width: 0;
+}
+
+
+/* 卡片标题 */
+
+.card-title {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+}
+
+
+/* 卡片描述 */
+
+.card-description {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+
+/* 卡片主体 */
+
+.card-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+
+    min-width: 0;
+}
+
+
+/* 卡片底部 */
+
+.card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+}
+
+
+/* 紧凑型卡片 */
+
+.card-compact {
+    padding: var(--spacing-md);
+    gap: var(--spacing-sm);
+}
+
+
+/* =========================================
+   3. Input 输入框组件
+   ========================================= */
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+
+    min-width: 0;
+}
+
+
+/* 表单标签 */
+
+.form-label {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+}
+
+
+/* 表单提示 */
+
+.form-hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+}
+
+
+/* 表单错误 */
+
+.form-error {
+    color: var(--color-danger);
+    font-size: var(--font-size-xs);
+}
+
+
+/* 通用输入框 */
+
+.input,
+.select,
+.textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+
+    padding: 0 12px;
+
+    background-color: var(--color-bg-input);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+
+    transition:
+        border-color var(--transition-fast),
+        background-color var(--transition-fast);
+}
+
+
+/* 输入框悬停 */
+
+.input:hover:not(:disabled),
+.select:hover:not(:disabled),
+.textarea:hover:not(:disabled) {
+    border-color: var(--color-border-hover);
+}
+
+
+/* 输入框聚焦 */
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+    border-color: var(--color-primary);
+    outline: none;
+}
+
+
+/* 输入框禁用 */
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+
+/* 占位符 */
+
+.input::placeholder,
+.textarea::placeholder {
+    color: var(--color-text-muted);
+}
+
+
+/* 下拉框 */
+
+.select {
+    cursor: pointer;
+}
+
+.select option {
+    background-color: var(--color-bg-panel);
+    color: var(--color-text-primary);
+}
+
+
+/* 多行文本框 */
+
+.textarea {
+    min-height: 100px;
+    padding: 12px;
+    line-height: 1.6;
+}
+
+
+/* 错误状态 */
+
+.input-error {
+    border-color: var(--color-danger);
+}
+
+
+/* 带单位的输入框 */
+
+.input-with-unit {
+    display: flex;
+    align-items: center;
+
+    min-width: 0;
+
+    background-color: var(--color-bg-input);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    overflow: hidden;
+}
+
+.input-with-unit .input {
+    border: none;
+    background: transparent;
+}
+
+.input-unit {
+    padding: 0 12px;
+
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+
+    white-space: nowrap;
+}
+
+
+/* =========================================
+   4. Badge 状态徽标
+   ========================================= */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-height: 24px;
+    padding: 0 9px;
+
+    border-radius: 999px;
+
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    line-height: 1;
+
+    white-space: nowrap;
+}
+
+
+/* 默认状态 */
+
+.badge-neutral {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-secondary);
+}
+
+
+/* 成功状态 */
+
+.badge-success {
+    background-color: rgba(34, 197, 94, 0.12);
+    color: var(--color-success);
+}
+
+
+/* 警告状态 */
+
+.badge-warning {
+    background-color: rgba(245, 158, 11, 0.12);
+    color: var(--color-warning);
+}
+
+
+/* 错误状态 */
+
+.badge-danger {
+    background-color: rgba(239, 68, 68, 0.12);
+    color: var(--color-danger);
+}
+
+
+/* 信息状态 */
+
+.badge-info {
+    background-color: rgba(59, 130, 246, 0.12);
+    color: var(--color-info);
+}
+
+
+/* 状态指示点 */
+
+.status-dot {
+    display: inline-block;
+
+    width: 7px;
+    height: 7px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+
+/* =========================================
+   5. Divider 分割线
+   ========================================= */
+
+.divider {
+    width: 100%;
+    height: 1px;
+
+    margin: var(--spacing-sm) 0;
+
+    background-color: var(--color-border);
+    border: none;
+}
+
+
+/* 垂直分割线 */
+
+.divider-vertical {
+    width: 1px;
+    height: 24px;
+
+    margin: 0 var(--spacing-sm);
+
+    background-color: var(--color-border);
+}
+
+
+/* =========================================
+   6. Alert 提示框
+   ========================================= */
+
+.alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-md);
+
+    width: 100%;
+    padding: var(--spacing-md);
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+
+/* 提示标题 */
+
+.alert-title {
+    margin-bottom: var(--spacing-xs);
+    font-weight: 600;
+}
+
+
+/* 提示内容 */
+
+.alert-content {
+    min-width: 0;
+    color: var(--color-text-secondary);
+}
+
+
+/* 信息提示 */
+
+.alert-info {
+    background-color: rgba(59, 130, 246, 0.08);
+    border-color: rgba(59, 130, 246, 0.25);
+}
+
+
+/* 成功提示 */
+
+.alert-success {
+    background-color: rgba(34, 197, 94, 0.08);
+    border-color: rgba(34, 197, 94, 0.25);
+}
+
+
+/* 警告提示 */
+
+.alert-warning {
+    background-color: rgba(245, 158, 11, 0.08);
+    border-color: rgba(245, 158, 11, 0.25);
+}
+
+
+/* 危险提示 */
+
+.alert-danger {
+    background-color: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.25);
+}
+
+
+/* =========================================
+   7. Data Table 数据表格
+   ========================================= */
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+
+    text-align: left;
+    white-space: nowrap;
+}
+
+
+/* 表头 */
+
+.data-table th {
+    padding: 12px 16px;
+
+    background-color: var(--color-bg-hover);
+
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+}
+
+
+/* 表格单元格 */
+
+.data-table td {
+    padding: 12px 16px;
+
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+
+    border-top: 1px solid var(--color-border);
+}
+
+
+/* 表格悬停 */
+
+.data-table tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.025);
+}
+
+
+/* 表格数值 */
+
+.data-table .table-number {
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* =========================================
+   8. Progress 进度条
+   ========================================= */
+
+.progress {
+    width: 100%;
+    height: 8px;
+
+    overflow: hidden;
+
+    background-color: var(--color-bg-hover);
+    border-radius: 999px;
+}
+
+
+.progress-bar {
+    height: 100%;
+    width: 0;
+
+    background-color: var(--color-primary);
+    border-radius: inherit;
+
+    transition: width var(--transition-normal);
+}
+
+
+/* =========================================
+   9. 空状态
+   ========================================= */
+
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+
+    min-height: 160px;
+    padding: var(--spacing-xl);
+
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+
+.empty-state-title {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-md);
+    font-weight: 500;
+}
+
+
+.empty-state-description {
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+
+/* =========================================
+   10. 响应式适配
+   ========================================= */
+
+@media (max-width: 480px) {
+
+    .card {
+        padding: var(--spacing-md);
+    }
+
+    .card-header {
+        align-items: flex-start;
+    }
+
+    .btn-group {
+        width: 100%;
+    }
+
+    .btn-group .btn {
+        flex: 1;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 10px 12px;
+    }
+}

@@ -1,0 +1,6 @@
+name: ros2_test
+description: ROS2 base
+ports: []
+bricks:
+- arduino:web_ui: {}
+icon: 😀

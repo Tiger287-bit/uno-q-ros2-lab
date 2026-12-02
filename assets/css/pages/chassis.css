@@ -1,0 +1,528 @@
+/*
+ * @description : Motor PID Lab 底盘遥控页面样式
+ */
+
+
+/* =====================================================
+   1. 页面布局
+   ===================================================== */
+
+.chassis-page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.chassis-panel,
+.chassis-wheel-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-panel);
+}
+
+.chassis-panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.chassis-panel-header h3 {
+    color: var(--color-text-primary);
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.chassis-panel-header p {
+    margin-top: 6px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.chassis-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.chassis-section-heading h3 {
+    color: var(--color-text-primary);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.chassis-section-heading > span {
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+
+/* =====================================================
+   2. 控制工具栏
+   ===================================================== */
+
+.chassis-status-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chassis-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.chassis-actions button {
+    min-width: 110px;
+}
+
+#chassis-feedback {
+    margin-top: 16px;
+}
+
+
+/* =====================================================
+   3. 车体速度指标
+   ===================================================== */
+
+.chassis-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.chassis-metric {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+}
+
+.chassis-metric > span {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.chassis-metric > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.chassis-metric strong {
+    color: var(--color-primary);
+    font-family: var(--font-family-mono);
+    font-size: 27px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.chassis-metric small {
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.chassis-system-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 18px;
+    padding-top: 15px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.chassis-system-info strong {
+    color: var(--color-text-primary);
+    font-weight: 500;
+}
+
+
+/* =====================================================
+   4. 遥控操作区
+   ===================================================== */
+
+.chassis-control-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.chassis-help {
+    margin-top: 18px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+
+/* =====================================================
+   5. 虚拟摇杆
+   ===================================================== */
+
+.chassis-joystick-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+}
+
+.chassis-joystick {
+    position: relative;
+    width: min(100%, 260px);
+    aspect-ratio: 1;
+    overflow: hidden;
+
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background:
+        radial-gradient(
+            circle,
+            rgba(57, 197, 187, 0.07),
+            transparent 72%
+        ),
+        var(--color-bg-input);
+
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    transition: opacity 120ms ease;
+}
+
+.chassis-joystick:active {
+    cursor: grabbing;
+}
+
+.chassis-joystick.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.chassis-joystick > * {
+    pointer-events: none;
+}
+
+.chassis-joystick-ring {
+    position: absolute;
+    inset: 17%;
+    border: 1px dashed var(--color-border);
+    border-radius: 50%;
+}
+
+.chassis-axis-x {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--color-border);
+}
+
+.chassis-axis-y {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: 100%;
+    background: var(--color-border);
+}
+
+.chassis-joystick-knob {
+    position: absolute;
+
+    top: 37.5%;
+    left: 37.5%;
+
+    width: 25%;
+    aspect-ratio: 1;
+
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+
+    background: rgba(57, 197, 187, 0.25);
+
+    box-shadow:
+        0 0 25px rgba(57, 197, 187, 0.12);
+}
+
+.chassis-direction {
+    position: absolute;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.chassis-direction.forward {
+    top: 9%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.chassis-direction.backward {
+    bottom: 9%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.chassis-direction.left {
+    top: 50%;
+    left: 9%;
+    transform: translateY(-50%);
+}
+
+.chassis-direction.right {
+    top: 50%;
+    right: 9%;
+    transform: translateY(-50%);
+}
+
+.chassis-input-preview {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    margin-top: 16px;
+
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.chassis-input-preview strong {
+    color: var(--color-primary);
+    font-family: var(--font-family-mono);
+}
+
+
+/* =====================================================
+   6. 键盘控制
+   ===================================================== */
+
+.chassis-keyboard {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+
+    width: 100%;
+    max-width: 300px;
+    margin: 30px auto 0;
+}
+
+.chassis-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+
+    aspect-ratio: 1.15;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    background: var(--color-bg-input);
+    color: var(--color-text-primary);
+
+    user-select: none;
+}
+
+.chassis-key strong {
+    font-family: var(--font-family-mono);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.chassis-key small {
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.chassis-key.is-active {
+    border-color: var(--color-primary);
+    background: rgba(57, 197, 187, 0.14);
+    color: var(--color-primary);
+}
+
+.chassis-space-key {
+    grid-column: 1 / -1;
+
+    padding: 14px;
+
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: var(--radius-md);
+
+    background: rgba(239, 68, 68, 0.08);
+    color: #f87171;
+
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    text-align: center;
+}
+
+
+/* =====================================================
+   7. 速度参数设置
+   ===================================================== */
+
+.chassis-speed-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.chassis-range-field {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+
+    min-width: 0;
+    padding: 16px;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    background: var(--color-bg-input);
+}
+
+.chassis-range-field > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.chassis-range-field strong {
+    color: var(--color-primary);
+    font-family: var(--font-family-mono);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.chassis-range-field input {
+    width: 100%;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
+.chassis-range-field input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* =====================================================
+   8. 双轮状态
+   ===================================================== */
+
+.chassis-wheel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.chassis-wheel-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.chassis-wheel-metrics .chassis-metric strong {
+    font-size: 22px;
+}
+
+
+/* =====================================================
+   9. 安全说明
+   ===================================================== */
+
+.chassis-safety-note {
+    padding: 12px 0;
+
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+
+/* =====================================================
+   10. 响应式布局
+   ===================================================== */
+
+@media (max-width: 1200px) {
+
+    .chassis-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 768px) {
+
+    .chassis-page-body {
+        gap: 14px;
+    }
+
+    .chassis-panel,
+    .chassis-wheel-card {
+        padding: 14px;
+    }
+
+    .chassis-control-grid,
+    .chassis-wheel-grid,
+    .chassis-speed-settings {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .chassis-actions button {
+        flex: 1 1 auto;
+    }
+
+    .chassis-metric strong {
+        font-size: 22px;
+    }
+
+    .chassis-joystick {
+        max-width: 230px;
+    }
+
+    .chassis-keyboard {
+        max-width: 260px;
+    }
+
+}
+
+@media (max-width: 420px) {
+
+    .chassis-metric {
+        padding: 12px;
+    }
+
+    .chassis-metric strong {
+        font-size: 19px;
+    }
+
+    .chassis-actions button {
+        min-width: 85px;
+    }
+
+}

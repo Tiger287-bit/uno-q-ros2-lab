@@ -1,0 +1,549 @@
+/*
+ * @description         : Motor PID Lab 电机控制页面样式
+ *                      : 双轮控制、遥测卡片及驱动器管理
+ */
+
+
+/* =========================================
+   1. 页面布局
+   ========================================= */
+
+.motor-control-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.motor-control-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .025);
+}
+
+.motor-control-toolbar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.motor-control-toolbar-header h3,
+.motor-console-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.motor-control-toolbar-header p {
+    margin: 6px 0 0;
+    color: rgba(255, 255, 255, .45);
+    font-size: 12px;
+}
+
+
+/* =========================================
+   2. 状态标签
+   ========================================= */
+
+.motor-control-statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.motor-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(255, 255, 255, .06);
+}
+
+.motor-status-badge.is-online {
+    color: #36c98f;
+    background: rgba(54, 201, 143, .10);
+}
+
+.motor-status-badge.is-offline {
+    color: #f07878;
+    background: rgba(240, 120, 120, .10);
+}
+
+.motor-status-badge.is-idle {
+    color: #a0a7b4;
+    background: rgba(160, 167, 180, .10);
+}
+
+.motor-status-badge.is-fault {
+    color: #ff7979;
+    background: rgba(255, 70, 70, .15);
+}
+
+
+/* =========================================
+   3. 全局控制按钮
+   ========================================= */
+
+.motor-control-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.motor-control-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 39px;
+    padding: 9px 16px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 7px;
+    color: inherit;
+    background: rgba(255, 255, 255, .05);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background .15s ease,
+        border-color .15s ease,
+        opacity .15s ease;
+}
+
+.motor-control-button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(255, 255, 255, .25);
+}
+
+.motor-control-button.is-primary {
+    color: #fff;
+    background: var(--color-primary, #3478f6);
+    border-color: transparent;
+}
+
+.motor-control-button.is-primary:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+
+.motor-control-button.is-danger {
+    color: #fff;
+    background: #c74343;
+    border-color: transparent;
+}
+
+.motor-control-button.is-danger:hover:not(:disabled) {
+    background: #e04e4e;
+}
+
+.motor-control-button:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   4. 遥测信息
+   ========================================= */
+
+.motor-telemetry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding-top: 15px;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+    color: rgba(255, 255, 255, .5);
+    font-size: 12px;
+}
+
+.motor-telemetry-meta strong {
+    margin-left: 5px;
+    color: rgba(255, 255, 255, .9);
+    font-family: monospace;
+    font-size: 13px;
+}
+
+
+/* =========================================
+   5. 双轮控制布局
+   ========================================= */
+
+.motor-wheel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.motor-wheel-card {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .025);
+    transition: border-color .2s ease;
+}
+
+.motor-wheel-card:hover {
+    border-color: rgba(255, 255, 255, .17);
+}
+
+.motor-wheel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.motor-wheel-header h3 {
+    margin: 5px 0 0;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.motor-wheel-subtitle {
+    margin: 0;
+    color: rgba(255, 255, 255, .42);
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.motor-wheel-state {
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: #a0a7b4;
+    background: rgba(255, 255, 255, .06);
+    font-size: 11px;
+}
+
+
+/* =========================================
+   6. 实时指标
+   ========================================= */
+
+.motor-wheel-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 26px;
+}
+
+.motor-metric {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid rgba(255, 255, 255, .045);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .035);
+}
+
+.motor-metric-label {
+    display: block;
+    margin-bottom: 12px;
+    color: rgba(255, 255, 255, .48);
+    font-size: 12px;
+}
+
+.motor-metric-value {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    color: rgba(255, 255, 255, .95);
+    font-family: monospace;
+    font-size: 22px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.motor-metric-unit {
+    margin-left: 5px;
+    color: rgba(255, 255, 255, .42);
+    font-family: monospace;
+    font-size: 11px;
+}
+
+
+/* =========================================
+   7. 控制区域
+   ========================================= */
+
+.motor-control-section {
+    margin-bottom: 24px;
+}
+
+.motor-control-label {
+    display: block;
+    margin-bottom: 12px;
+    color: rgba(255, 255, 255, .85);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+
+/* =========================================
+   8. 方向控制
+   ========================================= */
+
+.motor-direction-group {
+    display: flex;
+    gap: 10px;
+}
+
+.motor-direction-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1;
+    min-height: 42px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 7px;
+    color: rgba(255, 255, 255, .75);
+    background: rgba(255, 255, 255, .035);
+    font-size: 13px;
+    cursor: pointer;
+    transition: .15s ease;
+}
+
+.motor-direction-button span {
+    font-size: 16px;
+}
+
+.motor-direction-button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .09);
+}
+
+.motor-direction-button.is-active {
+    border-color: var(--color-primary, #3478f6);
+    color: #69a1ff;
+    background: rgba(52, 120, 246, .12);
+}
+
+.motor-direction-button:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   9. PWM 调节
+   ========================================= */
+
+.motor-pwm-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.motor-pwm-value {
+    color: #72a8ff;
+    font-family: monospace;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.motor-pwm-slider {
+    display: block;
+    width: 100%;
+    height: 6px;
+    margin: 15px 0 10px;
+    border-radius: 10px;
+    accent-color: var(--color-primary, #3478f6);
+    cursor: pointer;
+}
+
+.motor-pwm-slider:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.motor-pwm-scale {
+    display: flex;
+    justify-content: space-between;
+    color: rgba(255, 255, 255, .35);
+    font-family: monospace;
+    font-size: 10px;
+}
+
+.motor-pwm-number {
+    display: block;
+    width: 100%;
+    height: 40px;
+    margin-top: 16px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 7px;
+    color: rgba(255, 255, 255, .9);
+    background: rgba(255, 255, 255, .035);
+    font-family: monospace;
+    font-size: 14px;
+    outline: none;
+}
+
+.motor-pwm-number:focus {
+    border-color: var(--color-primary, #3478f6);
+}
+
+.motor-pwm-number:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   10. 电机操作
+   ========================================= */
+
+.motor-wheel-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.motor-wheel-actions button {
+    flex: 1;
+    min-width: 0;
+}
+
+
+/* =========================================
+   11. 控制台反馈
+   ========================================= */
+
+.motor-console-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.motor-console-indicator {
+    color: #36c98f;
+    font-family: monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.motor-command-status {
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .025);
+    color: rgba(255, 255, 255, .7);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.motor-command-status[data-level="success"] {
+    color: #36c98f;
+    border-color: rgba(54, 201, 143, .18);
+}
+
+.motor-command-status[data-level="error"] {
+    color: #f07878;
+    border-color: rgba(240, 120, 120, .18);
+}
+
+.motor-command-status[data-level="warning"] {
+    color: #e8b65c;
+    border-color: rgba(232, 182, 92, .18);
+}
+
+.motor-command-status[data-level="pending"] {
+    color: #72a8ff;
+}
+
+
+/* =========================================
+   12. 故障提示
+   ========================================= */
+
+.motor-fault-warning {
+    padding: 14px 16px;
+    border: 1px solid rgba(240, 100, 100, .3);
+    border-radius: 8px;
+    background: rgba(240, 70, 70, .08);
+    color: #ff8585;
+}
+
+.motor-fault-warning[hidden] {
+    display: none;
+}
+
+.motor-fault-warning span {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.motor-fault-warning p {
+    margin: 8px 0 0;
+    color: rgba(255, 180, 180, .8);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.motor-safety-note {
+    margin: 0;
+    color: rgba(255, 255, 255, .4);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+
+/* =========================================
+   13. 响应式布局
+   ========================================= */
+
+@media (max-width: 1000px) {
+
+    .motor-wheel-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .motor-control-toolbar {
+        padding: 16px;
+    }
+
+    .motor-wheel-card {
+        padding: 16px;
+    }
+
+    .motor-control-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .motor-wheel-metrics {
+        gap: 8px;
+    }
+
+    .motor-metric {
+        padding: 12px;
+    }
+
+    .motor-metric-value {
+        font-size: 19px;
+    }
+
+    .motor-telemetry-meta {
+        gap: 12px;
+    }
+
+    .motor-wheel-actions {
+        flex-direction: column;
+    }
+
+}

@@ -1,0 +1,671 @@
+/*
+ * @description : 里程计与 EKF 状态估计工作台
+ */
+
+
+/* =====================================================
+   1. 页面基础配置
+   ===================================================== */
+
+#page-odom {
+    --odom-wheel-color: #60a5fa;
+    --odom-fused-color: #39c5bb;
+    --odom-warning-color: #f59e0b;
+    --odom-error-color: #ef4444;
+
+    min-width: 0;
+}
+
+#page-odom * {
+    box-sizing: border-box;
+}
+
+#page-odom .page-header {
+    margin-bottom: 18px;
+}
+
+
+/* =====================================================
+   2. 主工作区
+   ===================================================== */
+
+#page-odom .odom-workspace {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1.75fr)
+        minmax(340px, 1fr);
+
+    align-items: stretch;
+
+    gap: 14px;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+
+/* =====================================================
+   3. 通用面板
+   ===================================================== */
+
+#page-odom .odom-panel {
+    min-width: 0;
+
+    padding: 16px;
+
+    background: var(--color-bg-panel, #151d28);
+
+    border: 1px solid var(--color-border, #303b4b);
+
+    border-radius: var(--radius-lg, 10px);
+}
+
+#page-odom .odom-panel-header {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin-bottom: 14px;
+}
+
+#page-odom .odom-panel h3 {
+    margin: 0;
+
+    font-size: 15px;
+
+    font-weight: 600;
+
+    color: var(--color-text-primary);
+}
+
+#page-odom .odom-panel h4 {
+    margin: 0 0 10px;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--color-text-primary);
+}
+
+#page-odom .odom-note {
+    margin: 10px 0 0;
+
+    font-size: 11px;
+
+    line-height: 1.7;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-section-divider {
+    height: 1px;
+
+    margin: 16px 0;
+
+    background: var(--color-border);
+}
+
+#page-odom .odom-frame {
+    font-size: 10px;
+
+    color: var(--color-text-secondary);
+
+    font-family: monospace;
+}
+
+
+/* =====================================================
+   4. 状态与传感器配色
+   ===================================================== */
+
+#page-odom .odom-wheel-value {
+    color: var(--odom-wheel-color);
+}
+
+#page-odom .odom-fused-value {
+    color: var(--odom-fused-color);
+}
+
+#page-odom .odom-state-label {
+    display: inline-block;
+
+    font-size: 11px;
+
+    font-weight: 500;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-state-label[data-valid="true"] {
+    color: var(--odom-fused-color);
+}
+
+#page-odom .odom-state-label[data-valid="false"] {
+    color: var(--odom-error-color);
+}
+
+#page-odom .odom-state-label[data-mode="wheel_only"],
+#page-odom .odom-state-label[data-mode="imu_rejected"],
+#page-odom .odom-state-label[data-mode="baseline"] {
+    color: var(--odom-warning-color);
+}
+
+
+/* =====================================================
+   5. 左侧二维轨迹
+   ===================================================== */
+
+#page-odom .odom-trajectory {
+    display: flex;
+
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+#page-odom #odom-canvas {
+    display: block;
+
+    width: 100%;
+
+    height: clamp(
+        320px,
+        calc(100vh - 340px),
+        540px
+    );
+
+    height: clamp(
+        320px,
+        calc(100dvh - 340px),
+        540px
+    );
+
+    min-width: 0;
+
+    margin-top: 12px;
+
+    background: var(--color-bg-input, #101620);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: 6px;
+}
+
+
+/* 轨迹显示开关 */
+
+#page-odom .odom-track-options {
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 20px;
+
+    min-height: 24px;
+}
+
+#page-odom .odom-track-options label {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+#page-odom .odom-track-options input {
+    width: 14px;
+
+    height: 14px;
+
+    flex-shrink: 0;
+}
+
+#page-odom .odom-legend-wheel {
+    color: var(--odom-wheel-color);
+}
+
+#page-odom .odom-legend-fused {
+    color: var(--odom-fused-color);
+}
+
+#page-odom #show-wheel-track {
+    accent-color: var(--odom-wheel-color);
+}
+
+#page-odom #show-fused-track {
+    accent-color: var(--odom-fused-color);
+}
+
+
+/* 轨迹差异信息 */
+
+#page-odom .odom-track-summary {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+
+    margin-top: 12px;
+}
+
+
+/* =====================================================
+   6. 右侧位姿对比表
+   ===================================================== */
+
+#page-odom .odom-data-panel {
+    display: flex;
+
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+#page-odom .odom-table-wrapper {
+    width: 100%;
+
+    min-width: 0;
+
+    overflow-x: auto;
+}
+
+#page-odom .odom-pose-table {
+    width: 100%;
+
+    table-layout: fixed;
+
+    border-collapse: collapse;
+
+    font-size: 13px;
+
+    font-variant-numeric: tabular-nums;
+}
+
+#page-odom .odom-pose-table th {
+    padding: 10px 6px;
+
+    border-bottom: 1px solid var(--color-border);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    text-align: right;
+}
+
+#page-odom .odom-pose-table th:first-child {
+    width: 36%;
+
+    text-align: left;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-pose-table td {
+    padding: 14px 6px;
+
+    border-bottom: 1px solid var(--color-border);
+
+    font-family: var(--font-family-mono, monospace);
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+#page-odom .odom-pose-table td:first-child {
+    font-family: inherit;
+
+    font-size: 12px;
+
+    font-weight: 400;
+
+    text-align: left;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-pose-table td small {
+    display: block;
+
+    margin-top: 3px;
+
+    font-size: 10px;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-pose-table th small {
+    display: block;
+
+    margin-top: 5px;
+
+    font-size: 10px;
+}
+
+#page-odom .odom-pose-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+
+/* =====================================================
+   7. 紧凑数据单元
+   ===================================================== */
+
+#page-odom .odom-metric-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+}
+
+#page-odom .odom-metric {
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    background: var(--color-bg-input, #101620);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: 6px;
+}
+
+#page-odom .odom-metric > span {
+    display: block;
+
+    margin-bottom: 6px;
+
+    font-size: 11px;
+
+    line-height: 1.4;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-metric > div {
+    display: flex;
+
+    align-items: baseline;
+
+    flex-wrap: wrap;
+
+    gap: 4px;
+}
+
+#page-odom .odom-metric strong {
+    font-family: var(--font-family-mono, monospace);
+
+    font-size: 19px;
+
+    font-weight: 600;
+
+    font-variant-numeric: tabular-nums;
+
+    color: var(--color-text-primary);
+
+    overflow-wrap: anywhere;
+}
+
+#page-odom .odom-metric small {
+    font-size: 10px;
+
+    color: var(--color-text-secondary);
+}
+
+
+/* =====================================================
+   8. EKF 诊断区域
+   ===================================================== */
+
+#page-odom .odom-diagnostics {
+    grid-column: 1 / -1;
+}
+
+#page-odom .odom-diagnostic-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(6, minmax(0, 1fr));
+
+    gap: 10px;
+}
+
+#page-odom .odom-diagnostic-grid .odom-metric {
+    padding: 12px;
+}
+
+#page-odom .odom-diagnostic-grid .odom-metric strong {
+    font-size: 20px;
+}
+
+
+/* =====================================================
+   9. 卡尔曼融合权重
+   ===================================================== */
+
+#page-odom .odom-weight-panel {
+    margin-top: 14px;
+}
+
+#page-odom .odom-weight-label {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    margin-bottom: 8px;
+
+    font-size: 12px;
+}
+
+#page-odom .odom-weight-track {
+    display: flex;
+
+    width: 100%;
+
+    height: 8px;
+
+    overflow: hidden;
+
+    border-radius: 4px;
+
+    background: var(--color-bg-input);
+}
+
+#page-odom #wheel-weight-bar {
+    width: 0;
+
+    height: 100%;
+
+    background: var(--odom-wheel-color);
+}
+
+#page-odom #imu-weight-bar {
+    width: 0;
+
+    height: 100%;
+
+    background: var(--odom-fused-color);
+}
+
+
+/* =====================================================
+   10. 高级诊断折叠区域
+   ===================================================== */
+
+#page-odom .odom-advanced {
+    grid-column: 1 / -1;
+}
+
+#page-odom .odom-advanced summary {
+    cursor: pointer;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--color-text-primary);
+}
+
+#page-odom .odom-advanced summary small {
+    margin-left: 10px;
+
+    font-size: 11px;
+
+    font-weight: 400;
+
+    color: var(--color-text-secondary);
+}
+
+#page-odom .odom-advanced[open] summary {
+    margin-bottom: 18px;
+}
+
+#page-odom .odom-advanced-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 20px;
+}
+
+#page-odom .odom-advanced-grid > div {
+    min-width: 0;
+}
+
+
+/* =====================================================
+   11. 页面滚动容器
+   ===================================================== */
+
+@media (min-width: 1150px) {
+
+    .app-shell:has(#page-odom:not([hidden])) {
+        height: 100vh;
+
+        height: 100dvh;
+
+        min-height: 0;
+    }
+
+    .app-shell:has(#page-odom:not([hidden])) .app-main,
+    .app-shell:has(#page-odom:not([hidden])) .app-sidebar {
+        min-height: 0;
+    }
+
+    .app-content:has(#page-odom:not([hidden])) {
+        min-height: 0;
+
+        padding: 16px;
+
+        overflow-y: auto;
+
+        overflow-x: hidden;
+    }
+
+}
+
+
+/* =====================================================
+   12. 中等尺寸屏幕
+   ===================================================== */
+
+@media (max-width: 1149px) {
+
+    #page-odom .odom-workspace {
+        grid-template-columns:
+            minmax(0, 1fr);
+    }
+
+    #page-odom .odom-diagnostic-grid {
+        grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+    }
+
+    #page-odom #odom-canvas {
+        height: 400px;
+    }
+
+}
+
+
+/* =====================================================
+   13. 移动端适配
+   ===================================================== */
+
+@media (max-width: 600px) {
+
+    #page-odom .odom-panel {
+        padding: 12px;
+    }
+
+    #page-odom .odom-diagnostic-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+    #page-odom .odom-advanced-grid {
+        grid-template-columns:
+            minmax(0, 1fr);
+    }
+
+    #page-odom .odom-metric strong {
+        font-size: 17px;
+    }
+
+    #page-odom #odom-canvas {
+        height: 320px;
+    }
+
+    #page-odom .odom-pose-table td {
+        font-size: 12px;
+    }
+
+}
+
+
+/* 里程计原点重置按钮 */
+
+#page-odom #odom-reset {
+    color: #f59e0b;
+    border-color: #f59e0b;
+}
+
+#page-odom #odom-reset:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.1);
+}
+
+#page-odom #odom-reset:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
