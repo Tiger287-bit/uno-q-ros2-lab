@@ -25,7 +25,17 @@ COPY ros_ws/src/ /ros_ws/src/
 # 3. 安装 ROS 2 功能包依赖
 # =====================================================
 
-RUN apt-get update && \
+ARG UBUNTU_PORTS_MIRROR=https://mirrors.ustc.edu.cn/ubuntu-ports
+
+RUN find /etc/apt -type f \
+        \( -name "*.list" -o -name "*.sources" \) \
+        -exec sed -i \
+        "s|http://ports.ubuntu.com/ubuntu-ports|${UBUNTU_PORTS_MIRROR}|g" {} + && \
+    printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::http::No-Cache "true";\n' \
+        > /etc/apt/apt.conf.d/99-network && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* && \
+    apt-get -o APT::Update::Error-Mode=any update && \
     rosdep install \
         --from-paths /ros_ws/src \
         --ignore-src \
