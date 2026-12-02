@@ -100,6 +100,7 @@ motion_control = MotionControlService(
 
 _control_lock = motion_control.lock
 ros2_motion = ROS2MotionService(ros2_service, motion_control)
+_ros2_arm_epoch = 0
 
 _odom_reset_sequence = 0
 
@@ -880,6 +881,8 @@ def handle_motor_command(sid, message):
     @return : 控制指令 ACK
     """
 
+    global _ros2_arm_epoch
+
     command = message.get("command")
 
     payload = message.get("payload", {})
@@ -887,6 +890,15 @@ def handle_motor_command(sid, message):
     try:
 
         with _control_lock:
+
+            if command in (
+                "motor.disable",
+                "motor.stop_all",
+                "motor.stop",
+                "chassis.stop"
+            ):
+
+                _ros2_arm_epoch += 1
 
             # -----------------------------------------
             # 11.1 安全停止
@@ -1808,34 +1820,102 @@ def get_ros2_status():
     }
 
 
-def get_motion_status():
+def get_ros2_driver_state():
+
+    data = _latest_telemetry
+
+    fresh = (
+        data is not None
+        and 0 <= time.monotonic() - _latest_telemetry_at < 0.5
+    )
+
+    data = data if fresh else {}
+
+    chassis = data.get("chassis", {})
+
+    ready = (
+        fresh
+        and mcu_service.is_ready()
+        and data.get("driver_enabled") is False
+        and data.get("driver_fault") is False
+        and data.get("control_mode") == "none"
+        and chassis.get("waiting_for_stop") is False
+    )
 
     return {
-        "success": True,
-        "motion": motion_control.get_status(),
-        "ros2_motion": ros2_motion.status()
+        "telemetry_fresh": fresh,
+        "enabled": data.get("driver_enabled"),
+        "fault": data.get("driver_fault"),
+        "ready_for_arm": bool(ready)
     }
+
+
+def get_motion_status():
+
+    with _control_lock:
+
+        return {
+            "success": True,
+            "motion": motion_control.get_status(),
+            "ros2_motion": ros2_motion.status(),
+            "ros2": ros2_service.get_status(),
+            "driver": get_ros2_driver_state(),
+            "arm_epoch": _ros2_arm_epoch
+        }
 
 
 def arm_ros2_motion(payload: dict):
 
-    if (
-        not ros2_motion.authorized(payload)
-        or payload.get("confirm") is not True
-    ):
-
-        return {
-            "success": False,
-            "message": "Explicit authorization required."
-        }
+    global _ros2_arm_epoch
 
     with _control_lock:
+
+        if (
+            not ros2_motion.authorized(payload)
+            or payload.get("confirm") is not True
+        ):
+
+            return {
+                "success": False,
+                "message": "Explicit authorization required."
+            }
+
+        epoch = payload.get("arm_epoch")
+
+        if (
+            type(epoch) is not int
+            or epoch != _ros2_arm_epoch
+        ):
+
+            return {
+                "success": False,
+                "message": "Authorization expired. Refresh status."
+            }
+
+        # 消费本次授权代次。
+        # 拒绝重复提交或停止前发出的旧请求。
+
+        _ros2_arm_epoch += 1
 
         if _odom_reset_status["state"] == "pending":
 
             return {
                 "success": False,
                 "message": "Odometry reset pending."
+            }
+
+        if motion_control.is_claimed():
+
+            return {
+                "success": False,
+                "message": "Release existing motion control first."
+            }
+
+        if not get_ros2_driver_state()["ready_for_arm"]:
+
+            return {
+                "success": False,
+                "message": "Driver is not ready for ROS2 authorization."
             }
 
         try:
@@ -1855,22 +1935,33 @@ def arm_ros2_motion(payload: dict):
 
 def disarm_ros2_motion(payload: dict):
 
-    # 停止操作无需授权令牌
-    # 但不能抢占 WEBUI 的控制权
+    global _ros2_arm_epoch
 
-    try:
+    with _control_lock:
 
-        return {
-            "success": True,
-            "ros2_motion": ros2_motion.disarm()
-        }
+        # 撤销尚未执行的旧授权请求。
 
-    except Exception as error:
+        _ros2_arm_epoch += 1
 
-        return {
-            "success": False,
-            "message": str(error)
-        }
+        try:
+
+            if motion_control.get_status()["mode"] == "fault":
+
+                motion_control.disable_and_release(
+                    "manual_fault_recovery"
+                )
+
+            return {
+                "success": True,
+                "ros2_motion": ros2_motion.disarm()
+            }
+
+        except Exception as error:
+
+            return {
+                "success": False,
+                "message": str(error)
+            }
 
 
 def initialize_webui():

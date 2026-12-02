@@ -526,3 +526,324 @@
     }
 
 }
+
+
+/* =====================================================
+ * ROS2 Motion Control Panel
+ * ===================================================== */
+
+.ros2-panel {
+
+    grid-column: 1 / -1;
+
+}
+
+.ros2-source-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin: 16px 0;
+
+}
+
+.ros2-source {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    padding: 16px;
+
+    background: var(--color-bg-input);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-md);
+
+}
+
+.ros2-source.is-active {
+
+    border-color: var(--color-primary);
+
+    background: rgba(57, 197, 187, 0.07);
+
+}
+
+.ros2-source > span {
+
+    font-size: 11px;
+
+    letter-spacing: 1px;
+
+    color: var(--color-text-muted);
+
+}
+
+.ros2-source > strong {
+
+    font-size: 16px;
+
+    color: var(--color-text-primary);
+
+}
+
+.ros2-source > small {
+
+    color: var(--color-text-secondary);
+
+    font-size: 12px;
+
+}
+
+.ros2-source.is-active > small {
+
+    color: var(--color-primary);
+
+}
+
+.ros2-metrics {
+
+    display: grid;
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(145px, 1fr)
+    );
+
+    gap: 12px;
+
+    margin: 16px 0;
+
+}
+
+.ros2-metric {
+
+    min-width: 0;
+
+    padding: 14px;
+
+    background: var(--color-bg-input);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-md);
+
+}
+
+.ros2-metric > span {
+
+    display: block;
+
+    font-size: 12px;
+
+    color: var(--color-text-secondary);
+
+    margin-bottom: 10px;
+
+}
+
+.ros2-metric-value {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    align-items: baseline;
+
+    gap: 6px;
+
+}
+
+.ros2-metric-value strong {
+
+    color: var(--color-primary);
+
+    font-size: 24px;
+
+    font-weight: 600;
+
+    font-family: var(--font-family-mono);
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+.ros2-metric-value small {
+
+    font-size: 11px;
+
+    color: var(--color-text-muted);
+
+}
+
+.ros2-status-list {
+
+    background: var(--color-bg-input);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-md);
+
+    padding: 4px 14px;
+
+    margin: 16px 0;
+
+}
+
+.ros2-status-list > div {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 11px 0;
+
+    border-bottom: 1px solid var(--color-border);
+
+    font-size: 13px;
+
+}
+
+.ros2-status-list > div:last-child {
+
+    border-bottom: none;
+
+}
+
+.ros2-status-list span {
+
+    color: var(--color-text-secondary);
+
+}
+
+.ros2-status-list strong {
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+
+    color: var(--color-text-primary);
+
+    font-weight: 500;
+
+}
+
+.ros2-auth {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+    margin: 16px 0;
+
+}
+
+.ros2-auth > label {
+
+    color: var(--color-text-primary);
+
+    font-size: 14px;
+
+}
+
+#ros2-token {
+
+    width: 100%;
+
+    min-height: 42px;
+
+    box-sizing: border-box;
+
+    padding: 10px 12px;
+
+    color: var(--color-text-primary);
+
+    background: var(--color-bg-input);
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-md);
+
+    font-family: var(--font-family-mono);
+
+}
+
+#ros2-token:focus {
+
+    outline: none;
+
+    border-color: var(--color-primary);
+
+}
+
+.ros2-auth p,
+
+.ros2-notice {
+
+    font-size: 12px;
+
+    line-height: 1.7;
+
+    color: var(--color-text-secondary);
+
+}
+
+.ros2-confirm {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    line-height: 1.5;
+
+}
+
+.ros2-confirm input {
+
+    accent-color: var(--color-primary);
+
+}
+
+.ros2-notice {
+
+    margin-top: 12px;
+
+}
+
+@media (max-width: 600px) {
+
+    .ros2-source-grid {
+
+        grid-template-columns: 1fr;
+
+    }
+
+    .ros2-metrics {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+    .ros2-metric-value strong {
+
+        font-size: 20px;
+
+    }
+
+}
+

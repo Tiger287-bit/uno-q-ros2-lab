@@ -34,6 +34,12 @@ import {
     MCU_EVENTS
 } from "../services/mcu-service.js";
 
+import {
+    mountROS2Panel,
+    ros2BlocksManual
+} from "./ros2-motion.js";
+
+
 
 // =====================================================
 // 1. 页面配置
@@ -1425,6 +1431,17 @@ function sendSafetyCommand(command) {
  * @description : 请求底盘控制权并使能驱动器
  */
 function enableChassis() {
+
+    if (ros2BlocksManual()) {
+
+        feedback(
+            "请先撤销 ROS2 控制权或解除安全故障。",
+            "warning"
+        );
+
+        return;
+
+    }
 
     if (
         !isVisible() ||
@@ -3114,6 +3131,8 @@ function render() {
 
     query('[data-chassis-action="enable"]').disabled =
 
+        ros2BlocksManual() ||
+
         !ready ||
 
         enabled ||
@@ -3492,6 +3511,12 @@ export function initializeChassisPage() {
 
     if (!pageState.root) {
         return false;
+    }
+
+    if (!mountROS2Panel(pageState.root)) {
+
+        console.error("ROS2 panel initialization failed.");
+
     }
 
     pageState.headingPage = createHeadingPage(container);
