@@ -9,6 +9,14 @@ import time
 
 from threading import Lock
 
+from services.rpc_scheduler import (
+    PriorityRPCGate,
+    RPC_PRIORITY_STOP,
+    RPC_PRIORITY_MOTION,
+    RPC_PRIORITY_TELEMETRY,
+    RPC_PRIORITY_LIDAR
+)
+
 from services.wheel_odom_snapshot import (
     WHEEL_ODOM_SNAPSHOT_FIELDS,
     parse_wheel_odom_snapshot
@@ -183,7 +191,7 @@ class MCUService:
 
         self._rpc_call = rpc_call
 
-        self._rpc_lock = Lock()
+        self._rpc_lock = PriorityRPCGate()
 
         self._status_lock = Lock()
 
@@ -293,6 +301,46 @@ class MCUService:
     # 5. RPC 调用
     # =================================================
 
+    def _get_rpc_priority(self, method):
+        """
+        @description : 根据RPC方法确定执行优先级
+        @param method : RPC方法名称
+        @return       : 对应优先级
+        """
+
+        if method in (
+            RPC_MOTOR_DISABLE,
+            RPC_MOTOR_STOP,
+            RPC_MOTOR_STOP_ALL,
+            RPC_CHASSIS_STOP
+        ):
+
+            return RPC_PRIORITY_STOP
+
+        if method in (
+            RPC_MOTOR_ENABLE,
+            RPC_MOTOR_SET_PWM,
+            RPC_SPEED_SET_TARGET,
+            RPC_SPEED_SET_TARGET_MMPS,
+            RPC_SPEED_SET_TARGETS_MMPS,
+            RPC_CHASSIS_SET_VELOCITY,
+            RPC_KEEPALIVE
+        ):
+
+            return RPC_PRIORITY_MOTION
+
+        return RPC_PRIORITY_TELEMETRY
+
+
+    def get_rpc_scheduler_status(self):
+        """
+        @description : 获取RPC优先级调度器状态
+        @return      : 当前执行及等待状态
+        """
+
+        return self._rpc_lock.get_status()
+
+
     def _call(self, method, *args):
         """
         @description : 执行 Arduino Bridge RPC
@@ -301,7 +349,19 @@ class MCUService:
         @return : RPC 返回值及耗时
         """
 
-        with self._rpc_lock:
+        priority = self._get_rpc_priority(method)
+
+        # 限制排队时间，避免运动请求长期积压。
+        wait_timeout = (
+            0.15
+            if priority <= RPC_PRIORITY_MOTION
+            else 0.5
+        )
+
+        with self._rpc_lock.hold(
+            priority=priority,
+            timeout=wait_timeout
+        ):
 
             started_at = time.perf_counter()
 
@@ -319,9 +379,10 @@ class MCUService:
         return result, latency_ms
 
 
-    def try_read_lidar_frame(self):
+    def try_read_lidar_frame(self, timeout=0.25):
         """
         @description : 尝试读取最新雷达二进制扫描帧
+        @param timeout : RPC响应超时，单位s
         @return      : 二进制帧及RPC耗时，忙时返回 None
         """
 
@@ -329,7 +390,10 @@ class MCUService:
             return None
 
         # 不等待其他 RPC 释放锁。
-        if not self._rpc_lock.acquire(blocking=False):
+        if not self._rpc_lock.acquire(
+            blocking=False,
+            priority=RPC_PRIORITY_LIDAR
+        ):
             return None
 
         try:
@@ -338,7 +402,7 @@ class MCUService:
 
             packet = self._rpc_call(
                 "uno_q_lidar_get_frame",
-                timeout=0.25
+                timeout=timeout
             )
 
             latency_ms = (
@@ -346,6 +410,15 @@ class MCUService:
             ) * 1000.0
 
             return packet, latency_ms
+
+        except Exception as error:
+
+            self._mark_rpc_error(
+                f"LiDAR RPC failed: {error}",
+                reachable=False
+            )
+
+            raise
 
         finally:
 

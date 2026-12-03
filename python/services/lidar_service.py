@@ -20,6 +20,15 @@ logger = logging.getLogger(__name__)
 # 初始读取频率，静态验收后可提高至5Hz。
 LIDAR_POLL_HZ = 5.0
 
+# 动态阶段优先保证运动控制通信。
+LIDAR_DYNAMIC_POLL_HZ = 3.0
+
+# 动态扫描实验开关，默认关闭。
+LIDAR_DYNAMIC_TEST = True
+
+# 动态读取最大RPC响应时间，单位s。
+LIDAR_DYNAMIC_RPC_TIMEOUT = 0.12
+
 LIDAR_POLL_INTERVAL = 1.0 / LIDAR_POLL_HZ
 
 # 包含估算通信延迟的最大帧结束年龄。
@@ -69,10 +78,11 @@ class LidarService:
 
         self._latest = None
 
-    def tick(self, eligible):
+    def tick(self, eligible, dynamic=False):
         """
         @description : 执行一次非追赶式雷达读取调度
-        @param eligible : 是否满足静态安全读取条件
+        @param eligible : 是否满足安全读取条件
+        @param dynamic  : 是否处于动态扫描实验
         @return         : true 表示新帧已进入发送缓存
         """
 
@@ -97,15 +107,25 @@ class LidarService:
             return False
 
         # 不积压过期请求，不进行补偿式连续调用。
-        self._next_poll = (
-            now + LIDAR_POLL_INTERVAL
+        interval = (
+            1.0 / LIDAR_DYNAMIC_POLL_HZ
+            if dynamic
+            else LIDAR_POLL_INTERVAL
         )
+
+        self._next_poll = now + interval
 
         self._status = "reading"
 
         try:
 
-            result = self._mcu.try_read_lidar_frame()
+            result = self._mcu.try_read_lidar_frame(
+                timeout=(
+                    LIDAR_DYNAMIC_RPC_TIMEOUT
+                    if dynamic
+                    else 0.25
+                )
+            )
 
             if result is None:
 
@@ -268,7 +288,9 @@ class LidarService:
         return {
             "status": self._status,
             "fault": self._fault,
-            "static_only": True,
+            "static_only": not LIDAR_DYNAMIC_TEST,
+            "dynamic_test_enabled": LIDAR_DYNAMIC_TEST,
+            "dynamic_poll_hz": LIDAR_DYNAMIC_POLL_HZ,
             "poll_hz": LIDAR_POLL_HZ,
             "rpc_calls": self._calls,
             "enqueued_frames": self._published,

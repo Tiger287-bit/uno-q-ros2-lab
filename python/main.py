@@ -34,7 +34,10 @@ from services.wheel_imu_ekf import WheelImuEKF, finite
 
 from services.odom_origin import OdomOrigin
 from services.ros2_service import ROS2Service
-from services.lidar_service import LidarService
+from services.lidar_service import (
+    LidarService,
+    LIDAR_DYNAMIC_TEST
+)
 from services.motion_control_service import MotionControlService
 from services.ros2_motion_service import ROS2MotionService
 
@@ -1655,60 +1658,154 @@ def publish_device_status(status):
 # 15. 应用后台循环
 # =====================================================
 
-def update_lidar():
+def get_lidar_policy():
     """
-    @description : 底盘遥测完成后尝试读取雷达
-                 : 静态阶段禁止运动期间读取
+    @description : 根据底盘状态判断雷达读取模式
+    @return      : 雷达允许状态、模式及暂停原因
     """
 
-    # 与运动控制权仲裁共用同一个锁。
-    # 若运动服务正在处理指令，直接跳过本轮。
+    driver = get_ros2_driver_state()
+
+    motion = motion_control.get_status()
+
+    reasons = []
+
+    if not driver["mcu_ready"]:
+        reasons.append("MCU尚未就绪")
+
+    if not driver["telemetry_fresh"]:
+        reasons.append("底盘遥测过期")
+
+    if driver["fault"] is not False:
+        reasons.append("驱动器故障或状态未知")
+
+    if motion["fault"] is not None:
+        reasons.append("运动控制安全故障")
+
+    if _odom_reset_status["state"] == "pending":
+        reasons.append("里程计正在重置")
+
+    if not ros2_service.get_status()["connected"]:
+        reasons.append("ROS2通信尚未连接")
+
+    if reasons:
+
+        return False, "paused", reasons
+
+    # 原有静态读取条件保持不变。
+    if motion["mode"] == "disabled":
+
+        return (
+            driver["ready_for_arm"],
+            "static",
+            list(driver["blocked_reasons"])
+        )
+
+    # 动态实验仅允许已经授权的ROS2控制。
+    if not LIDAR_DYNAMIC_TEST:
+
+        reasons.append("动态扫描实验尚未开启")
+
+    elif motion["mode"] != "ros2":
+
+        reasons.append("动态实验仅支持ROS2控制")
+
+    elif not motion["control_acquired"]:
+
+        reasons.append("ROS2尚未获取控制权")
+
+    elif driver["enabled"] is not True:
+
+        reasons.append("驱动器状态未确认")
+
+    elif driver["control_mode"] not in (
+        "none", "chassis"
+    ):
+
+        reasons.append("底盘控制模式不匹配")
+
+    elif driver["waiting_for_stop"] is not False:
+
+        reasons.append("底盘正在等待停止")
+
+    elif (
+        motion["heartbeat_age_ms"] is None
+        or motion["heartbeat_age_ms"] > 150
+    ):
+
+        reasons.append("运动心跳余量不足")
+
+    elif not ros2_motion.status()["fresh_zero_seen"]:
+
+        reasons.append("尚未确认初始零速度指令")
+
+    return (
+        not reasons,
+        "dynamic" if not reasons else "paused",
+        reasons
+    )
+
+
+def update_lidar():
+    """
+    @description : 执行底盘优先的雷达读取调度
+                 : 动态读取时不持有运动控制权锁
+    """
+
     if not _control_lock.acquire(blocking=False):
         return
 
     try:
 
-        driver = get_ros2_driver_state()
+        eligible, mode, _ = get_lidar_policy()
 
-        eligible = (
-            not motion_control.is_claimed()
-            and driver["ready_for_arm"]
-        )
+        if mode != "dynamic":
 
-        lidar_service.tick(eligible)
+            # 静态模式仍然与运动授权互斥。
+            lidar_service.tick(eligible)
+
+            return
 
     finally:
 
         _control_lock.release()
 
+    # 动态读取阶段释放运动控制权锁。
+    # 雷达RPC使用非阻塞低优先级申请。
+    lidar_service.tick(
+        eligible,
+        dynamic=True
+    )
+
 
 def get_lidar_status():
     """
-    @description : 获取雷达HTTP诊断信息
-    @return      : 雷达服务状态及统计信息
+    @description : 获取雷达及RPC通信诊断状态
+    @return      : 当前雷达模式及统计信息
     """
 
-    status = lidar_service.get_status()
+    with _control_lock:
 
-    # 诊断接口只读取缓存状态，不额外发送MCU RPC。
-    driver = get_ros2_driver_state()
+        eligible, mode, reasons = get_lidar_policy()
 
-    reasons = list(driver["blocked_reasons"])
+        status = lidar_service.get_status()
 
-    if motion_control.is_claimed():
-        reasons.append("运动控制权已被占用或存在安全故障")
+        status["blocked_reasons"] = reasons
 
-    if not ros2_service.get_status()["connected"]:
-        reasons.append("ROS2通信尚未连接")
+        status["eligible"] = eligible
 
-    status["blocked_reasons"] = reasons
+        status["scan_mode"] = mode
 
-    status["telemetry_mode"] = "unified_v1"
+        status["telemetry_mode"] = "unified_v1"
 
-    return {
-        "success": status["fault"] is None,
-        "lidar": status
-    }
+        status["rpc_scheduler"] = (
+            mcu_service.get_rpc_scheduler_status()
+        )
+
+        return {
+            "success": status["fault"] is None,
+            "lidar": status
+        }
 
 
 def user_loop():
