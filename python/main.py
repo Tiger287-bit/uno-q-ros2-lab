@@ -1690,6 +1690,21 @@ def get_lidar_status():
 
     status = lidar_service.get_status()
 
+    # 诊断接口只读取缓存状态，不额外发送MCU RPC。
+    driver = get_ros2_driver_state()
+
+    reasons = list(driver["blocked_reasons"])
+
+    if motion_control.is_claimed():
+        reasons.append("运动控制权已被占用或存在安全故障")
+
+    if not ros2_service.get_status()["connected"]:
+        reasons.append("ROS2通信尚未连接")
+
+    status["blocked_reasons"] = reasons
+
+    status["telemetry_mode"] = "unified_v1"
+
     return {
         "success": status["fault"] is None,
         "lidar": status
@@ -1742,11 +1757,16 @@ def user_loop():
 
         try:
 
-            counts = mcu_service.get_encoder_counts()
+            # 一次RPC获取编码器、轮速及底盘状态。
+            # 保留原有遥测字段和业务层接口。
 
-            speed = mcu_service.get_speed_snapshot()
+            unified = mcu_service.get_unified_telemetry()
 
-            chassis = mcu_service.get_chassis_state()
+            counts = unified["counts"]
+
+            speed = unified["speed"]
+
+            chassis = unified["chassis"]
 
             # 使用底盘快照接收时间进行 EKF 更新
 

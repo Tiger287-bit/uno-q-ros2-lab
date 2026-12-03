@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # =====================================================
 
 # 初始读取频率，静态验收后可提高至5Hz。
-LIDAR_POLL_HZ = 2.0
+LIDAR_POLL_HZ = 5.0
 
 LIDAR_POLL_INTERVAL = 1.0 / LIDAR_POLL_HZ
 
