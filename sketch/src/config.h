@@ -78,7 +78,11 @@
 #define MOTOR_PWM_FREQUENCY     500
 #define MOTOR_PWM_MAX           255
 
+// Serial Monitor兼容参数
 #define SERIAL_BAUDRATE         115200
+
+// MCU与MPU内部Bridge通信速率，单位bps
+#define BRIDGE_BAUDRATE         230400
 
 // =====================================================
 // 6. 电机死区前馈

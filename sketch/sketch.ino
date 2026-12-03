@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Arduino_RouterBridge.h>
 
 #include <zephyr/kernel.h>
 
@@ -43,7 +44,27 @@ void setup()
     // 2.1 初始化串口
     // -------------------------------------
 
+    // 首先初始化电机驱动器并保持关闭。
+    bspMotorInit();
+
+    // 必须先于Serial Monitor初始化内部Bridge。
+    // 防止Monitor提前使用默认115200bps启动。
+    if (!Bridge.begin(BRIDGE_BAUDRATE))
+    {
+        // 通信初始化失败时保持电机关闭，
+        // 禁止继续进入正常运动控制流程。
+        bspMotorDisable();
+
+        while (true)
+        {
+            k_sleep(K_MSEC(100));
+        }
+    }
+
     Serial.begin(SERIAL_BAUDRATE);
+
+    Serial.print("[Bridge] Baudrate: ");
+    Serial.println(BRIDGE_BAUDRATE);
 
     Serial.println();
     Serial.println("================================");
@@ -57,7 +78,6 @@ void setup()
     // 2.2 初始化电机驱动
     // -------------------------------------
 
-    bspMotorInit();
 
     Serial.println(
         "[Motor] Driver initialized."

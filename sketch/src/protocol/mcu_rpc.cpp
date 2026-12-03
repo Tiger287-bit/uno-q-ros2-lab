@@ -1334,7 +1334,9 @@ bool mcuRpcInit()
         return true;
     }
 
-    if (!Bridge.begin())
+    // Bridge已在setup中完成初始化。
+    // 此处仅检查通信是否就绪。
+    if (!Bridge)
     {
         return false;
     }
