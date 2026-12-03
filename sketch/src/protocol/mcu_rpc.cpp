@@ -1240,6 +1240,93 @@ static MsgPack::bin_t<uint8_t> rpcLidarGetFrame()
 }
 
 
+/*
+ * @description : 获取编码器、轮速PID及底盘统一遥测快照
+ * @return      : 版本1统一快照，失败时返回空字符串
+ */
+static String rpcGetUnifiedTelemetry()
+{
+    // 复用已经验证的三个快照生成接口。
+    // 本接口运行于MCU主控制线程。
+
+    if (!rpcInitialized)
+    {
+        return "";
+    }
+
+    const String encoder =
+        rpcGetEncoderSnapshot();
+
+    if (encoder.length() == 0)
+    {
+        return "";
+    }
+
+    const String speed =
+        rpcGetSpeedSnapshot();
+
+    if (speed.length() == 0)
+    {
+        return "";
+    }
+
+    const String chassis =
+        rpcChassisGetState();
+
+    if (chassis.length() == 0)
+    {
+        return "";
+    }
+
+    // 独立协议：
+    // 1|编码器6字段|轮速23字段|底盘58字段
+    //
+    // 保留原始CSV字段及精度。
+    // 不修改现有RPC V11快照格式。
+
+    const size_t length =
+        encoder.length() +
+        speed.length() +
+        chassis.length() + 4;
+
+    // 初始工程限制，避免异常超长报文。
+    if (length > 1024)
+    {
+        return "";
+    }
+
+    String payload;
+
+    if (!payload.reserve(length + 1))
+    {
+        return "";
+    }
+
+    payload += "1|";
+
+    payload += encoder;
+
+    payload += "|";
+
+    payload += speed;
+
+    payload += "|";
+
+    payload += chassis;
+
+    if (payload.length() != length)
+    {
+        return "";
+    }
+
+    return payload;
+}
+
+
+/*
+ * @description : 初始化并注册Arduino Bridge RPC接口
+ * @return      : true表示底盘必需接口注册成功
+ */
 bool mcuRpcInit()
 {
     if (rpcInitialized)
@@ -1400,6 +1487,28 @@ bool mcuRpcInit()
     {
         Serial.println(
             "[LiDAR] Frame RPC registration failed."
+        );
+    }
+
+    // 新增统一底盘遥测接口。
+    // 性能验收阶段不替换原有接口。
+
+    const bool telemetryRegistered =
+        Bridge.provide_safe(
+            "uno_q_get_telemetry_v1",
+            rpcGetUnifiedTelemetry
+        );
+
+    if (!telemetryRegistered)
+    {
+        Serial.println(
+            "[Telemetry] Unified RPC registration failed."
+        );
+    }
+    else
+    {
+        Serial.println(
+            "[Telemetry] Unified RPC registered."
         );
     }
 

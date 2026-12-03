@@ -37,6 +37,9 @@ RPC_PROTOCOL_VERSION = "motor_pid_lab_protocol_version"
 
 RPC_ENCODER_SNAPSHOT = "motor_pid_lab_get_encoder_snapshot"
 
+# 独立统一遥测协议，不改变MCU RPC V11版本。
+RPC_UNIFIED_TELEMETRY = "uno_q_get_telemetry_v1"
+
 RPC_MOTOR_ENABLE = "motor_pid_lab_motor_enable"
 
 RPC_MOTOR_DISABLE = "motor_pid_lab_motor_disable"
@@ -347,6 +350,72 @@ class MCUService:
         finally:
 
             self._rpc_lock.release()
+
+
+    def _parse_unified_telemetry(self, result):
+        """
+        @description : 解析统一底盘遥测快照
+        @param result : MCU返回的版本1统一快照
+        @return       : 编码器、轮速及底盘状态字典
+        """
+
+        if not isinstance(result, str):
+            raise TypeError(
+                "Invalid unified telemetry type."
+            )
+
+        if not result or len(result) > 1024:
+            raise ValueError(
+                "Invalid unified telemetry length."
+            )
+
+        parts = result.split("|")
+
+        if len(parts) != 4 or parts[0] != "1":
+            raise ValueError(
+                "Invalid unified telemetry format."
+            )
+
+        # 复用原有解析器及参数检查逻辑。
+        counts = self._parse_encoder_snapshot(
+            parts[1]
+        )
+
+        speed = self._parse_speed_snapshot(
+            parts[2]
+        )
+
+        chassis = self._parse_chassis_snapshot(
+            parts[3]
+        )
+
+        return {
+            "counts": counts,
+            "speed": speed,
+            "chassis": chassis
+        }
+
+
+    def get_unified_telemetry(self):
+        """
+        @description : 通过一次RPC获取全部底盘遥测
+        @return      : 三类遥测快照及统一RPC耗时
+        """
+
+        snapshot = self._read_snapshot(
+            RPC_UNIFIED_TELEMETRY,
+            self._parse_unified_telemetry
+        )
+
+        latency_ms = snapshot["latency_ms"]
+
+        # 保持原有业务层所需的快照字段。
+        # 三类数据共享此次RPC的往返延迟。
+        for key in ("counts", "speed", "chassis"):
+
+            snapshot[key]["latency_ms"] = latency_ms
+
+        return snapshot
 
 
     def _require_ready(self):
