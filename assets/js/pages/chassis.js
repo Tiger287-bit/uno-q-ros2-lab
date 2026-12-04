@@ -7,6 +7,7 @@ import {
     MCU_STATUS,
     ROUTE_CONFIG,
     CHASSIS_CONFIG,
+    HARDWARE_CONFIG,
     COMMUNICATION_CONFIG
 } from "../config.js";
 
@@ -1349,15 +1350,47 @@ function getInputVelocity() {
 
     }
 
+    // KEYBOARD_ARC_TURN_V1
+
+    const linear = Math.round(
+        y * pageState.linearSpeed
+    );
+
+    let angular =
+        -x * pageState.angularSpeed;
+
+    // 仅限制键盘组合按键的转向幅度。
+    // 直行时保持双轮同向，避免触发MCU换向保护。
+    if (
+        pageState.pointerId === null &&
+        linear !== 0 &&
+        angular !== 0
+    ) {
+
+        const wheelBase =
+            HARDWARE_CONFIG.chassis.wheelBase;
+
+        // 弧线转向系数，范围0至1。
+        const turnRatio = 0.5;
+
+        const maxAngular =
+            turnRatio *
+            2 * Math.abs(linear) / wheelBase;
+
+        angular = Math.sign(angular) *
+            Math.min(
+                Math.abs(angular),
+                maxAngular
+            );
+
+    }
+
     return {
 
-        linear_mmps: Math.round(
-            y * pageState.linearSpeed
-        ),
+        linear_mmps: linear,
 
-        // 正角速度对应逆时针左转
         angular_radps: Number(
-            (-x * pageState.angularSpeed).toFixed(3)
+            angular.toFixed(3)
         )
 
     };
