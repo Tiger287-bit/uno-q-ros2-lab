@@ -23,6 +23,8 @@ const state = {
     polling: false,
 
     lastMap: null,
+
+    rasterCache: null,
     view: null,
     draft: null,
     drag: null,
@@ -78,31 +80,53 @@ function drawMap(map) {
     const w = map.width;
     const h = map.height;
 
-    const pixels = atob(map.gray);
+    // 地图内容不变时复用底图缓存。
+    if (
+        !state.rasterCache ||
+        state.rasterCache.gray !== map.gray ||
+        state.rasterCache.width !== w ||
+        state.rasterCache.height !== h
+    ) {
 
-    if (pixels.length !== w * h) {
-        throw new Error("地图数据长度不正确");
+        const pixels = atob(map.gray);
+
+        if (pixels.length !== w * h) {
+
+            throw new Error("地图数据长度不正确");
+
+        }
+
+        const image = new ImageData(w, h);
+
+        for (let i = 0; i < pixels.length; i++) {
+
+            const gray = pixels.charCodeAt(i);
+
+            image.data[i * 4] = gray;
+            image.data[i * 4 + 1] = gray;
+            image.data[i * 4 + 2] = gray;
+            image.data[i * 4 + 3] = 255;
+
+        }
+
+        const raster = document.createElement("canvas");
+
+        raster.width = w;
+        raster.height = h;
+
+        raster.getContext("2d")
+            .putImageData(image, 0, 0);
+
+        state.rasterCache = {
+            gray: map.gray,
+            width: w,
+            height: h,
+            canvas: raster
+        };
+
     }
 
-    const image = new ImageData(w, h);
-
-    for (let i = 0; i < pixels.length; i++) {
-
-        const gray = pixels.charCodeAt(i);
-
-        image.data[i * 4] = gray;
-        image.data[i * 4 + 1] = gray;
-        image.data[i * 4 + 2] = gray;
-        image.data[i * 4 + 3] = 255;
-
-    }
-
-    const buffer = document.createElement("canvas");
-
-    buffer.width = w;
-    buffer.height = h;
-
-    buffer.getContext("2d").putImageData(image, 0, 0);
+    const buffer = state.rasterCache.canvas;
 
     const scale = Math.min(
         (canvas.width - 30) / w,
@@ -162,6 +186,25 @@ function drawMap(map) {
 
         ctx.rotate(-(yaw - angle));
 
+        if (draft) {
+
+            // 橙色方向线代表待标定的车头朝向。
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 3;
+
+            ctx.beginPath();
+
+            ctx.moveTo(14, 0);
+            ctx.lineTo(55, 0);
+            ctx.lineTo(46, -7);
+
+            ctx.moveTo(55, 0);
+            ctx.lineTo(46, 7);
+
+            ctx.stroke();
+
+        }
+
         // 位姿暂时过期时保留青色箭头，
         // 降低透明度，表示最后有效位置。
         ctx.globalAlpha = map.pose_stale ? 0.55 : 1.0;
@@ -204,7 +247,14 @@ function drawMap(map) {
         const label = query("#slam-map-info");
 
         label.textContent += draft
-            ? " · 等待确认初始位姿"
+            ? (
+                ` · X: ${draft.x.toFixed(2)} m` +
+                ` · Y: ${draft.y.toFixed(2)} m` +
+                ` · Yaw: ${(draft.yaw * 180 / Math.PI).toFixed(1)}°` +
+                (state.drag
+                    ? " · 正在调整方向"
+                    : " · 待应用")
+            )
             : !Array.isArray(map.pose)
                 ? " · 待标定"
                 : map.pose_stale
@@ -300,7 +350,7 @@ function beginCalibration() {
 
     query("#slam-canvas").style.cursor = "crosshair";
 
-    feedback("在地图白色区域按住鼠标，向车头方向拖动后松开。");
+    feedback("在地图白色区域按住鼠标，实时拖动橙色箭头确定车头方向。");
 
     renderStatus();
 
@@ -314,17 +364,37 @@ function calibrationPointerDown(event) {
     if (
         !state.settingPose ||
         state.busy ||
-        state.lastMap?.kind !== "manual"
+        activeOperation ||
+        !event.isPrimary ||
+        event.button !== 0 ||
+        state.lastMap?.kind !== "manual" ||
+        state.lastMap.manual_revision !==
+            state.status?.manual_revision
     ) return;
 
     const point = pointerToWorld(event);
 
     if (!point) return;
 
+    const initialYaw = Number.isFinite(
+        state.lastMap.pose?.[2]
+    )
+        ? state.lastMap.pose[2]
+        : state.lastMap.origin[2];
+
     state.drag = {
         x: point[0],
         y: point[1],
-        revision: state.lastMap.manual_revision
+        revision: state.lastMap.manual_revision,
+        pointerId: event.pointerId
+    };
+
+    // 按下鼠标后立即绘制待标定箭头。
+    state.draft = {
+        x: point[0],
+        y: point[1],
+        revision: state.drag.revision,
+        yaw: initialYaw
     };
 
     event.currentTarget.setPointerCapture(
@@ -333,22 +403,33 @@ function calibrationPointerDown(event) {
 
     event.preventDefault();
 
+    drawMap(state.lastMap);
+
+    feedback("初始位置已选定，请继续拖动确定车头方向。");
+
+    renderStatus();
+
 }
 
 /*
  * @description : 根据鼠标拖动方向计算初始航向
  */
-function calibrationPointerUp(event) {
+/*
+ * @description : 实时更新机器人标定朝向
+ * @param event : 鼠标或触摸拖动事件
+ */
+function calibrationPointerMove(event) {
 
     const start = state.drag;
 
-    state.drag = null;
-
-    if (!start || !state.settingPose) return;
-
     if (
+        !start ||
+        !state.settingPose ||
+        state.busy ||
+        activeOperation ||
+        event.pointerId !== start.pointerId ||
         start.revision !==
-        state.lastMap?.manual_revision
+            state.lastMap?.manual_revision
     ) return;
 
     const end = pointerToWorld(event, false);
@@ -358,15 +439,77 @@ function calibrationPointerUp(event) {
     const dx = end[0] - start.x;
     const dy = end[1] - start.y;
 
+    if (Math.hypot(dx, dy) < 0.03) return;
+
+    state.draft = {
+        x: start.x,
+        y: start.y,
+        revision: start.revision,
+        yaw: Math.atan2(dy, dx)
+    };
+
+    drawMap(state.lastMap);
+
+    const degrees =
+        state.draft.yaw * 180 / Math.PI;
+
+    feedback(
+        `当前车头朝向：${degrees.toFixed(1)}°`
+        + " · 松开鼠标完成选择"
+    );
+
+}
+
+function calibrationPointerUp(event) {
+
+    const start = state.drag;
+
+    if (
+        !start ||
+        event.pointerId !== start.pointerId
+    ) return;
+
+    state.drag = null;
+
+    if (
+        !state.settingPose ||
+        state.busy ||
+        activeOperation ||
+        start.revision !==
+            state.lastMap?.manual_revision
+    ) {
+
+        state.draft = null;
+
+        renderStatus();
+
+        return;
+
+    }
+
+    const end = pointerToWorld(event, false);
+
+    const dx = end ? end[0] - start.x : 0;
+    const dy = end ? end[1] - start.y : 0;
+
     if (Math.hypot(dx, dy) < 0.03) {
 
-        feedback("请拖动至少一小段距离以确定车头方向。");
+        state.draft = null;
+
+        drawMap(state.lastMap);
+
+        feedback("请重新按住并拖动，确定车头方向。");
+
+        renderStatus();
+
         return;
 
     }
 
     state.draft = {
-        ...start,
+        x: start.x,
+        y: start.y,
+        revision: start.revision,
         yaw: Math.atan2(dy, dx)
     };
 
@@ -376,7 +519,10 @@ function calibrationPointerUp(event) {
 
     drawMap(state.lastMap);
 
-    feedback("橙色箭头为待标定位姿，请确认位置与朝向。");
+    feedback(
+        "请检查橙色箭头的位置和方向，"
+        + "正确后点击应用初始位姿。"
+    );
 
     renderStatus();
 
@@ -461,7 +607,9 @@ function renderManualControls() {
     query("#slam-confirm-pose").disabled =
         unavailable ||
         !active ||
-        !state.draft;
+        !state.draft ||
+        state.settingPose ||
+        Boolean(state.drag);
 
     if (active) {
 
@@ -557,7 +705,7 @@ async function action(action, name = "", extra = {}) {
         feedback({
             manual_open: "地图已加载，请设置初始位姿。",
             manual_close: "已退出历史地图定位模式。",
-            manual_pose: "标定成功，青色箭头开始跟踪机器人。",
+            manual_pose: "初始位姿已生效，青色箭头实时跟踪机器人。",
             start: "建图已启动，请使用手柄缓慢移动。",
             stop: "建图已停止。",
             save: "地图已完整保存。",
@@ -991,7 +1139,7 @@ function initializePage() {
                     </button>
 
                     <button id="slam-confirm-pose">
-                        确认标定
+                        应用初始位姿
                     </button>
 
                     <p id="slam-localization">
@@ -1161,7 +1309,11 @@ function initializePage() {
 
     query("#slam-confirm-pose").onclick = () => {
 
-        if (state.draft) {
+        if (
+            state.draft &&
+            !state.settingPose &&
+            !state.drag
+        ) {
 
             action("manual_pose", "", {
                 ...state.draft
@@ -1179,13 +1331,27 @@ function initializePage() {
     );
 
     canvas.addEventListener(
+        "pointermove",
+        calibrationPointerMove
+    );
+
+    canvas.addEventListener(
         "pointerup",
         calibrationPointerUp
     );
 
     canvas.addEventListener(
         "pointercancel",
-        () => { state.drag = null; }
+        () => {
+
+            state.drag = null;
+            state.draft = null;
+
+            drawMap(state.lastMap);
+
+            renderStatus();
+
+        }
     );
 
     canvas.style.touchAction = "none";
