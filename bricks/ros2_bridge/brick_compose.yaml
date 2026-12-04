@@ -2,7 +2,7 @@ services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.5.1
+    image: uno-q-ros2-lab:0.5.2
 
     # 无线手柄输入设备
     devices:

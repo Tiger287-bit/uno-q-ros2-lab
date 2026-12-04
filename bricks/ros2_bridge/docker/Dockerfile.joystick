@@ -1,0 +1,30 @@
+FROM uno-q-ros2-lab:0.5.1
+
+SHELL ["/bin/bash", "-c"]
+
+# =====================================================
+# 1. 创建手柄功能增量工作空间
+# =====================================================
+
+WORKDIR /joy_ws
+
+COPY ros_ws/src/uno_q_bringup/ /joy_ws/src/uno_q_bringup/
+
+# =====================================================
+# 2. 编译最新手柄控制及Bringup功能包
+# =====================================================
+
+RUN source /opt/ros/jazzy/setup.bash && \
+    source /ros_ws/install/setup.bash && \
+    colcon build \
+        --packages-select uno_q_bringup \
+        --executor sequential \
+        --install-base /opt/uno_q_joy_overlay
+
+# =====================================================
+# 3. 启动ROS2完整机器人系统
+# =====================================================
+
+WORKDIR /ros_ws
+
+CMD ["bash", "-c", "source /opt/uno_q_joy_overlay/local_setup.bash && exec ros2 launch uno_q_bringup bringup.launch.py"]
