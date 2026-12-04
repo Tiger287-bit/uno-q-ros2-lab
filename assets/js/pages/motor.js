@@ -40,7 +40,27 @@ import {
 // 1. 页面状态
 // =====================================================
 
+// MOTOR_SPEED_CHART_V1
+
+const SPEED_CHART_CONFIG = Object.freeze({
+
+    duration: 30000,
+
+    maxSamples: 1000,
+
+    maxGap: 1000,
+
+    m1Color: "#60a5fa",
+
+    m2Color: "#39c5bb"
+
+});
+
 const pageState = {
+
+    speedHistory: [],
+
+    speedChartBreak: true,
     root: null,
     telemetry: null,
     lastTelemetryAt: 0,
@@ -343,6 +363,71 @@ function createPage() {
                     </p>
                 </section>
 
+                <section class="motor-control-toolbar motor-speed-panel">
+
+                    <div class="motor-control-toolbar-header">
+
+                        <div>
+                            <h3>双轮实时速度曲线</h3>
+                            <p>实际轮速 / 最近30秒 / mm/s</p>
+                        </div>
+
+                        <button type="button"
+                                id="motor-clear-speed-chart"
+                                class="motor-control-button">
+                            清空曲线
+                        </button>
+
+                    </div>
+
+                    <div class="motor-speed-summary">
+
+                        <div>
+                            <span>M1 右轮速度</span>
+                            <strong id="motor-chart-m1">--</strong>
+                            <small>mm/s</small>
+                        </div>
+
+                        <div>
+                            <span>M2 左轮速度</span>
+                            <strong id="motor-chart-m2">--</strong>
+                            <small>mm/s</small>
+                        </div>
+
+                        <div>
+                            <span>双轮速度差（绝对值）</span>
+                            <strong id="motor-chart-difference">--</strong>
+                            <small>mm/s</small>
+                        </div>
+
+                    </div>
+
+                    <div class="motor-speed-legend">
+
+                        <span class="motor-legend-m1">
+                            M1 右轮实际速度
+                        </span>
+
+                        <span class="motor-legend-m2">
+                            M2 左轮实际速度
+                        </span>
+
+                    </div>
+
+                    <canvas id="motor-speed-chart"
+                            class="motor-speed-chart"
+                            role="img"
+                            aria-label="双轮最近30秒实际速度曲线">
+                    </canvas>
+
+                    <p class="motor-speed-note">
+                        正值表示正转，负值表示反转。
+                        曲线使用MCU实际遥测，不代表PWM目标速度。
+                    </p>
+
+                </section>
+
+
             </div>
 
         </section>
@@ -608,6 +693,407 @@ function render() {
 /*
  * @description : 接收实时遥测
  */
+
+// =====================================================
+// 实时双轮速度曲线
+// =====================================================
+
+/*
+ * @description : 判断电机速度曲线是否可见
+ * @return : true表示允许采样及绘制
+ */
+function speedChartVisible() {
+
+    return Boolean(pageState.root) &&
+        !pageState.root.hidden &&
+        document.visibilityState === "visible";
+
+}
+
+
+/*
+ * @description : 清理超出时间窗口的速度历史
+ * @param now : 当前单调时钟时间，单位ms
+ */
+function trimSpeedHistory(now) {
+
+    const history = pageState.speedHistory;
+
+    while (
+        history.length >
+            SPEED_CHART_CONFIG.maxSamples ||
+
+        (
+            history.length > 0 &&
+            history[0].time <
+                now - SPEED_CHART_CONFIG.duration
+        )
+    ) {
+
+        history.shift();
+
+    }
+
+}
+
+
+/*
+ * @description : 采集MCU真实双轮速度
+ * @param payload : 电机遥测数据
+ */
+function recordMotorSpeed(payload) {
+
+    if (!speedChartVisible() || !isReady()) {
+
+        pageState.speedChartBreak = true;
+
+        return;
+
+    }
+
+    const now = performance.now();
+
+    const m1 = getWheelSpeed(
+        payload.motors.M1
+    ).actualMMPS;
+
+    const m2 = getWheelSpeed(
+        payload.motors.M2
+    ).actualMMPS;
+
+    pageState.speedHistory.push({
+
+        time: now,
+
+        m1: Number.isFinite(m1) ? m1 : null,
+
+        m2: Number.isFinite(m2) ? m2 : null,
+
+        breakBefore: pageState.speedChartBreak
+
+    });
+
+    pageState.speedChartBreak = false;
+
+    trimSpeedHistory(now);
+
+}
+
+
+/*
+ * @description : 更新速度曲线及实时速度差
+ */
+function drawMotorSpeedChart() {
+
+    if (!speedChartVisible()) {
+
+        pageState.speedChartBreak = true;
+
+        return;
+
+    }
+
+    const canvas = query("#motor-speed-chart");
+
+    if (!canvas) return;
+
+    const ready = isReady();
+
+    const m1 = ready
+        ? getWheelSpeed(
+            pageState.telemetry.motors.M1
+        ).actualMMPS
+        : null;
+
+    const m2 = ready
+        ? getWheelSpeed(
+            pageState.telemetry.motors.M2
+        ).actualMMPS
+        : null;
+
+    if (!ready) {
+
+        pageState.speedChartBreak = true;
+
+    }
+
+    query("#motor-chart-m1").textContent =
+        formatMetric(m1, 1);
+
+    query("#motor-chart-m2").textContent =
+        formatMetric(m2, 1);
+
+    query("#motor-chart-difference").textContent =
+        Number.isFinite(m1) && Number.isFinite(m2)
+            ? Math.abs(m1 - m2).toFixed(1)
+            : "--";
+
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (width < 100 || height < 80) return;
+
+    // 高清屏幕适配。
+    const ratio = window.devicePixelRatio || 1;
+
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+
+    if (
+        canvas.width !== pixelWidth ||
+        canvas.height !== pixelHeight
+    ) {
+
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+
+    }
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) return;
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    ctx.clearRect(0, 0, width, height);
+
+    const now = performance.now();
+
+    trimSpeedHistory(now);
+
+    const samples = pageState.speedHistory;
+
+    const plot = {
+
+        left: 58,
+
+        right: width - 24,
+
+        top: 18,
+
+        bottom: height - 30
+
+    };
+
+    const plotWidth = plot.right - plot.left;
+    const plotHeight = plot.bottom - plot.top;
+
+    const values = samples.flatMap(
+        sample => [sample.m1, sample.m2]
+    ).filter(Number.isFinite);
+
+    // 根据实际轮速自动调整纵轴。
+    const limit = Math.max(
+
+        100,
+
+        Math.ceil(
+            Math.max(0, ...values.map(Math.abs)) / 50
+        ) * 50
+
+    );
+
+    const minimum = -limit;
+    const maximum = limit;
+
+    const x = time =>
+
+        plot.left +
+        (
+            1 - (now - time) /
+                SPEED_CHART_CONFIG.duration
+        ) * plotWidth;
+
+    const y = value =>
+
+        plot.bottom -
+        (value - minimum) /
+        (maximum - minimum) * plotHeight;
+
+    ctx.font = "11px monospace";
+
+    ctx.lineWidth = 1;
+
+    // -----------------------------------------
+    // 纵轴及水平网格
+    // -----------------------------------------
+
+    for (let i = 0; i <= 4; i++) {
+
+        const value =
+            maximum -
+            (maximum - minimum) * i / 4;
+
+        const py = y(value);
+
+        ctx.strokeStyle =
+            value === 0 ? "#506071" : "#303b4b";
+
+        ctx.beginPath();
+
+        ctx.moveTo(plot.left, py);
+        ctx.lineTo(plot.right, py);
+
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+
+        ctx.fillText(
+            value.toFixed(0),
+            plot.left - 8,
+            py
+        );
+
+    }
+
+    // -----------------------------------------
+    // 横轴及时间网格
+    // -----------------------------------------
+
+    for (let i = 0; i <= 6; i++) {
+
+        const px =
+            plot.left + plotWidth * i / 6;
+
+        ctx.strokeStyle = "#303b4b";
+
+        ctx.beginPath();
+
+        ctx.moveTo(px, plot.top);
+        ctx.lineTo(px, plot.bottom);
+
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+
+        ctx.fillText(
+            `${-30 + i * 5}s`,
+            px,
+            plot.bottom + 9
+        );
+
+    }
+
+    // -----------------------------------------
+    // 绘制M1和M2实际速度
+    // -----------------------------------------
+
+    ctx.save();
+
+    ctx.beginPath();
+
+    ctx.rect(
+        plot.left,
+        plot.top,
+        plotWidth,
+        plotHeight
+    );
+
+    ctx.clip();
+
+    for (const [key, color] of [
+
+        ["m1", SPEED_CHART_CONFIG.m1Color],
+
+        ["m2", SPEED_CHART_CONFIG.m2Color]
+
+    ]) {
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+
+        ctx.beginPath();
+
+        let previous = null;
+
+        for (const sample of samples) {
+
+            const value = sample[key];
+
+            if (!Number.isFinite(value)) {
+
+                previous = null;
+
+                continue;
+
+            }
+
+            const px = x(sample.time);
+            const py = y(value);
+
+            if (
+                previous === null ||
+                sample.breakBefore ||
+                sample.time - previous >
+                    SPEED_CHART_CONFIG.maxGap
+            ) {
+
+                ctx.moveTo(px, py);
+
+            } else {
+
+                ctx.lineTo(px, py);
+
+            }
+
+            previous = sample.time;
+
+        }
+
+        ctx.stroke();
+
+        // 单独绘制最新有效采样点。
+        const last = samples[samples.length - 1];
+
+        if (
+            last &&
+            Number.isFinite(last[key])
+        ) {
+
+            ctx.fillStyle = color;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                x(last.time),
+                y(last[key]),
+                2.5,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+        }
+
+    }
+
+    ctx.restore();
+
+    if (!values.length) {
+
+        ctx.fillStyle = "#94a3b8";
+
+        ctx.font = "13px sans-serif";
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.fillText(
+            "等待有效电机速度遥测",
+            (plot.left + plot.right) / 2,
+            (plot.top + plot.bottom) / 2
+        );
+
+    }
+
+}
+
+
 function handleTelemetry(event) {
 
     const payload = event?.payload ?? event;
@@ -617,6 +1103,8 @@ function handleTelemetry(event) {
     pageState.telemetry = payload;
 
     pageState.lastTelemetryAt = performance.now();
+
+    recordMotorSpeed(payload);
 
     render();
 
@@ -833,6 +1321,46 @@ export function initializeMotorPage() {
 
     pageState.root.addEventListener("input", handleInput);
 
+    // 清空历史数据，不发送任何电机指令。
+    query("#motor-clear-speed-chart")
+        .addEventListener("click", () => {
+
+            pageState.speedHistory.length = 0;
+
+            pageState.speedChartBreak = true;
+
+            drawMotorSpeedChart();
+
+        });
+
+    // 离开页面时断开曲线，避免跨页面连接旧数据。
+    const chartObserver = new MutationObserver(() => {
+
+        pageState.speedChartBreak = true;
+
+        drawMotorSpeedChart();
+
+    });
+
+    chartObserver.observe(pageState.root, {
+
+        attributes: true,
+
+        attributeFilter: ["hidden"]
+
+    });
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            pageState.speedChartBreak = true;
+
+            drawMotorSpeedChart();
+
+        }
+    );
+
     subscribeMCUEvent(MCU_EVENTS.TELEMETRY, handleTelemetry);
 
     subscribeMCUEvent(MCU_EVENTS.ACK, handleAck);
@@ -851,7 +1379,13 @@ export function initializeMotorPage() {
 
     setInterval(() => {
 
-        if (!pageState.root.hidden) render();
+        if (!pageState.root.hidden) {
+
+            render();
+
+        }
+
+        drawMotorSpeedChart();
 
     }, 250);
 

@@ -547,3 +547,172 @@
     }
 
 }
+
+/* =====================================================
+ * MOTOR_SPEED_CHART_V1
+ * @description : 双轮实时速度曲线
+ * ===================================================== */
+
+#page-motor .motor-speed-summary {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+
+    gap: 12px;
+
+}
+
+#page-motor .motor-speed-summary > div {
+
+    padding: 14px;
+
+    min-width: 0;
+
+    background: var(--color-bg-input, #101620);
+
+    border: 1px solid var(--color-border, #303b4b);
+
+    border-radius: 8px;
+
+}
+
+#page-motor .motor-speed-summary span {
+
+    display: block;
+
+    margin-bottom: 8px;
+
+    font-size: 12px;
+
+    color: var(--color-text-secondary, #94a3b8);
+
+}
+
+#page-motor .motor-speed-summary strong {
+
+    display: inline-block;
+
+    font-size: 26px;
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+#page-motor .motor-speed-summary small {
+
+    margin-left: 6px;
+
+    font-size: 11px;
+
+    color: #94a3b8;
+
+}
+
+#page-motor #motor-chart-m1 {
+
+    color: #60a5fa;
+
+}
+
+#page-motor #motor-chart-m2 {
+
+    color: #39c5bb;
+
+}
+
+#page-motor .motor-speed-legend {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 18px;
+
+}
+
+#page-motor .motor-speed-legend span {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    font-size: 12px;
+
+    color: #94a3b8;
+
+}
+
+#page-motor .motor-speed-legend span::before {
+
+    content: "";
+
+    display: block;
+
+    width: 16px;
+
+    height: 3px;
+
+    border-radius: 3px;
+
+}
+
+#page-motor .motor-legend-m1::before {
+
+    background: #60a5fa;
+
+}
+
+#page-motor .motor-legend-m2::before {
+
+    background: #39c5bb;
+
+}
+
+#page-motor .motor-speed-chart {
+
+    display: block;
+
+    box-sizing: border-box;
+
+    width: 100%;
+
+    height: 300px;
+
+    border: 1px solid var(--color-border, #303b4b);
+
+    border-radius: 8px;
+
+    background: var(--color-bg-input, #101620);
+
+}
+
+#page-motor .motor-speed-note {
+
+    color: #94a3b8;
+
+    font-size: 12px;
+
+    line-height: 1.6;
+
+}
+
+@media (max-width: 650px) {
+
+    #page-motor .motor-speed-summary {
+
+        grid-template-columns: minmax(0, 1fr);
+
+    }
+
+    #page-motor .motor-speed-chart {
+
+        height: 240px;
+
+    }
+
+}
+
