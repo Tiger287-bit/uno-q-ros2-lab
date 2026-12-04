@@ -42,6 +42,10 @@ NEUTRAL_THRESHOLD = 0.02
 # 首次回中确认时间，单位s。
 STARTUP_NEUTRAL_TIME = 0.50
 
+# 待机故障后停止心跳的最短时间，单位s。
+# 必须超过底盘通信超时，避免保留旧运动授权。
+IDLE_RECOVERY_TIME = 1.0
+
 # 手柄数据有效期，单位s。
 JOY_TIMEOUT = 0.20
 
@@ -68,6 +72,9 @@ class JoySafetyNode(Node):
 
         # 启动阶段连续回中的起始时间。
         self.neutral_since = None
+
+        # 待机故障恢复截止时间。
+        self.recovery_not_before = 0.0
 
         # 限制启动阶段诊断日志输出频率。
         self.startup_log_at = float("-inf")
@@ -173,8 +180,8 @@ class JoySafetyNode(Node):
         if self.state == "FAULT":
             return
 
-        # 尚未完成首次回中确认时，
-        # 输入异常只重置启动检查，不发布速度心跳。
+        # 启动或静止待机时发生输入异常，
+        # 停止心跳并重新进行回中确认。
         startup_errors = (
             "Joy input gap exceeded",
             "Joy input timeout",
@@ -186,8 +193,9 @@ class JoySafetyNode(Node):
         )
 
         if (
-            self.state == "WAIT_NEUTRAL"
-            and not self.neutral_confirmed
+            self.state in ("WAIT_NEUTRAL", "READY")
+            and self.linear == 0.0
+            and self.angular == 0.0
             and reason in startup_errors
         ):
 
@@ -196,22 +204,32 @@ class JoySafetyNode(Node):
             self.linear = 0.0
             self.angular = 0.0
 
+            # 清除旧输入及之前的回中确认。
+            self.neutral_confirmed = False
+
             self.neutral_since = None
             self.last_joy_at = None
             self.last_stamp_ns = None
+
+            # 停止发送速度心跳，等待旧授权超时。
+            self.recovery_not_before = (
+                now + IDLE_RECOVERY_TIME
+            )
+
+            self.set_state("WAIT_NEUTRAL")
 
             if now - self.startup_warn_at >= 1.0:
 
                 self.startup_warn_at = now
 
                 self.get_logger().warning(
-                    f"Startup input reset: {reason}. "
+                    f"Idle input recovery: {reason}. "
                     "Waiting for stable neutral input."
                 )
 
             return
 
-        # 首次回中确认完成后，
+        # ACTIVE状态或其他安全故障，
         # 继续执行原有故障锁定机制。
         self.linear = 0.0
         self.angular = 0.0
@@ -353,7 +371,11 @@ class JoySafetyNode(Node):
             self.linear = 0.0
             self.angular = 0.0
 
-            if button == 0 and neutral:
+            if (
+                button == 0
+                and neutral
+                and now >= self.recovery_not_before
+            ):
 
                 if self.neutral_since is None:
 
