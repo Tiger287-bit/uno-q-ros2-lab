@@ -1214,6 +1214,8 @@ function isReady() {
  */
 function canMove() {
 
+    if (ros2BlocksManual()) return false;
+
     const data = pageState.telemetry;
 
     return isVisible() &&
@@ -1246,6 +1248,8 @@ function canMove() {
  * @return : true 表示允许发送心跳
  */
 export function isChassisHeartbeatAllowed() {
+
+    if (ros2BlocksManual()) return false;
 
     return isVisible() &&
 

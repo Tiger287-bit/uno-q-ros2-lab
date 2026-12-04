@@ -1,11 +1,18 @@
-FROM uno-q-ros2-lab:0.5.1
+ARG BASE_IMAGE=uno-q-ros2-lab:0.5.1
+
+FROM ${BASE_IMAGE}
 
 SHELL ["/bin/bash", "-c"]
 
+# 清理旧版手柄增量工作空间。
+RUN rm -rf /joy_ws /opt/uno_q_joy_overlay
+
 WORKDIR /joy_ws
 
+# 复制最新的Bringup及手柄控制源码。
 COPY ros_ws/src/uno_q_bringup/ /joy_ws/src/uno_q_bringup/
 
+# 复用原有ROS2依赖，仅重新编译Bringup。
 RUN source /opt/ros/jazzy/setup.bash && \
     source /ros_ws/install/setup.bash && \
     colcon build \

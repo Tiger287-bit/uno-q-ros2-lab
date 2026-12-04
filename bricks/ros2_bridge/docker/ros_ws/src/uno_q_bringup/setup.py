@@ -70,7 +70,8 @@ setup(
 
     entry_points={
         "console_scripts": [
-            "joy_safety_node = uno_q_bringup.joy_safety_node:main"
+            "joy_safety_node = uno_q_bringup.joy_safety_node:main",
+            "joy_control_node = uno_q_bringup.joy_control_node:main"
         ]
     }
 

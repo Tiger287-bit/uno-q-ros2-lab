@@ -157,6 +157,25 @@ def generate_launch_description():
 
     )
 
+    # 默认启动无线手柄。
+    enable_joystick = DeclareLaunchArgument(
+        "enable_joystick",
+        default_value="true"
+    )
+
+    joystick = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                get_package_share_directory("uno_q_bringup"),
+                "launch",
+                "joystick_control.launch.py"
+            )
+        ),
+        condition=IfCondition(
+            LaunchConfiguration("enable_joystick")
+        )
+    )
+
     return LaunchDescription([
         rosbridge_port,
         rosbridge_address,
@@ -164,5 +183,7 @@ def generate_launch_description():
         base,
         description,
         enable_foxglove,
-        foxglove
+        foxglove,
+        enable_joystick,
+        joystick
     ])

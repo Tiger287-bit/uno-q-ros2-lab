@@ -33,7 +33,7 @@ from services.mcu_service import (
 from services.wheel_imu_ekf import WheelImuEKF, finite
 
 from services.odom_origin import OdomOrigin
-from services.ros2_service import ROS2Service
+from services.joystick_ros2_service import JoystickROS2Service
 from services.lidar_service import (
     LidarService,
     LIDAR_DYNAMIC_TEST
@@ -80,7 +80,7 @@ wheel_imu_ekf = WheelImuEKF()
 
 odom_origin = OdomOrigin()
 
-ros2_service = ROS2Service()
+ros2_service = JoystickROS2Service()
 
 lidar_service = LidarService(
     mcu_service,
@@ -110,6 +110,11 @@ motion_control = MotionControlService(
 _control_lock = motion_control.lock
 ros2_motion = ROS2MotionService(ros2_service, motion_control)
 _ros2_arm_epoch = 0
+
+# 手柄实体授权状态。
+_joy_arm_after_ns = time.time_ns()
+_joy_press_seen = None
+_joy_feedback = "等待手柄回中并长按使能键"
 
 _odom_reset_sequence = 0
 
@@ -199,6 +204,13 @@ def disable_and_release():
 
 
 def enable_controller(sid):
+
+    if ros2_service.control_source != "keyboard":
+
+        raise RuntimeError(
+            "请先切换到键盘控制模式"
+        )
+
 
     return motion_control.acquire(
         "webui",
@@ -908,6 +920,7 @@ def handle_motor_command(sid, message):
             ):
 
                 _ros2_arm_epoch += 1
+                invalidate_joy_press()
 
             # -----------------------------------------
             # 11.1 安全停止
@@ -1964,6 +1977,9 @@ def user_loop():
     # 15.3 控制遥测刷新频率
     # -----------------------------------------
 
+    # 处理手柄实体授权。
+    process_joy_arm_request()
+
     # 底盘及IMU遥测优先，雷达在其后读取。
     update_lidar()
 
@@ -2039,6 +2055,182 @@ def get_ros2_driver_state():
     }
 
 
+def invalidate_joy_press():
+    """
+    @description : 使停止前的实体按键授权失效
+    """
+
+    global _joy_arm_after_ns
+
+    _joy_arm_after_ns = time.time_ns()
+
+
+def set_motion_source(payload: dict):
+    """
+    @description : 切换底盘控制源，先停车再切换
+    @param payload : 控制源及授权代次
+    @return : 切换结果
+    """
+
+    global _ros2_arm_epoch
+    global _joy_feedback
+
+    if not isinstance(payload, dict):
+
+        return {
+            "success": False,
+            "message": "Invalid request"
+        }
+
+    source = payload.get("source")
+
+    if source not in ("joystick", "keyboard"):
+
+        return {
+            "success": False,
+            "message": "无效控制源"
+        }
+
+    with _control_lock:
+
+        if payload.get("arm_epoch") != _ros2_arm_epoch:
+
+            return {
+                "success": False,
+                "message": "状态已变化，请重新选择控制源"
+            }
+
+        if source == ros2_service.control_source:
+
+            return {
+                "success": True,
+                "control_source": source
+            }
+
+        _ros2_arm_epoch += 1
+
+        invalidate_joy_press()
+
+        try:
+
+            # 必须完成原有控制权释放流程。
+            motion_control.disable_and_release(
+                "control_source_changed"
+            )
+
+            ros2_service.set_control_source(source)
+
+            invalidate_joy_press()
+
+            _joy_feedback = (
+                "请松开使能键，回中后重新长按"
+                if source == "joystick"
+                else "键盘控制模式"
+            )
+
+            return {
+                "success": True,
+                "control_source": source
+            }
+
+        except Exception as error:
+
+            return {
+                "success": False,
+                "message": str(error)
+            }
+
+
+def process_joy_arm_request():
+    """
+    @description : 处理实体手柄长按授权
+    """
+
+    global _joy_press_seen
+    global _joy_feedback
+
+    with _control_lock:
+
+        if ros2_service.control_source != "joystick":
+            return
+
+        # 已有控制权时持续废弃旧授权请求。
+        if motion_control.is_claimed():
+
+            invalidate_joy_press()
+            return
+
+        cmd = ros2_service.get_joy_control()
+
+        if cmd is None:
+
+            _joy_feedback = "等待有效手柄输入"
+            return
+
+        if not cmd["arm_ready"]:
+
+            _joy_feedback = "摇杆回中，长按使能键"
+            return
+
+        press = cmd["press_ns"]
+
+        if type(press) is not int:
+            return
+
+        if press <= _joy_arm_after_ns:
+            return
+
+        if press == _joy_press_seen:
+            return
+
+        if cmd["state"] != "ACTIVE":
+            return
+
+        if cmd["stamp_ns"] - press < 1000000000:
+            return
+
+        if cmd["linear_mmps"] != 0 or cmd["angular_radps"] != 0:
+            return
+
+        if not get_ros2_driver_state()["ready_for_arm"]:
+
+            _joy_feedback = "等待底盘就绪"
+            return
+
+        # 每次实体长按只尝试一次授权。
+        _joy_press_seen = press
+
+        result = _arm_ros2_motion({
+            "confirm": True,
+            "arm_epoch": _ros2_arm_epoch
+        })
+
+        _joy_feedback = (
+            "手柄授权成功"
+            if result.get("success")
+            else result.get("message", "手柄授权失败")
+        )
+
+        logger.info("Joystick: %s", _joy_feedback)
+
+
+def arm_ros2_motion(payload: dict):
+    """
+    @description : 网页ROS2授权接口
+    """
+
+    with _control_lock:
+
+        if ros2_service.control_source != "keyboard":
+
+            return {
+                "success": False,
+                "message": "手柄模式请使用实体使能键授权"
+            }
+
+        return _arm_ros2_motion(payload)
+
+
 def get_motion_status():
 
     with _control_lock:
@@ -2049,11 +2241,13 @@ def get_motion_status():
             "ros2_motion": ros2_motion.status(),
             "ros2": ros2_service.get_status(),
             "driver": get_ros2_driver_state(),
-            "arm_epoch": _ros2_arm_epoch
+            "arm_epoch": _ros2_arm_epoch,
+            "control_source": ros2_service.control_source,
+            "controller_arm_feedback": _joy_feedback
         }
 
 
-def arm_ros2_motion(payload: dict):
+def _arm_ros2_motion(payload: dict):
 
     global _ros2_arm_epoch
 
@@ -2085,6 +2279,7 @@ def arm_ros2_motion(payload: dict):
         # 拒绝重复提交或停止前发出的旧请求。
 
         _ros2_arm_epoch += 1
+        invalidate_joy_press()
 
         if _odom_reset_status["state"] == "pending":
 
@@ -2138,10 +2333,11 @@ def disarm_ros2_motion(payload: dict):
         # 撤销尚未执行的旧授权请求。
 
         _ros2_arm_epoch += 1
+        invalidate_joy_press()
 
         try:
 
-            if motion_control.get_status()["mode"] == "fault":
+            if motion_control.get_status()["mode"] in ("fault", "webui"):
 
                 motion_control.disable_and_release(
                     "manual_fault_recovery"
@@ -2174,6 +2370,12 @@ def initialize_webui():
     )
 
     ui.expose_api("GET", "/api/motion/status", get_motion_status)
+
+    ui.expose_api(
+        "POST",
+        "/api/motion/source",
+        set_motion_source
+    )
 
     ui.expose_api(
         "POST",

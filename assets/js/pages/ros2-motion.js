@@ -137,6 +137,37 @@ function createPanel() {
 
             </div>
 
+            <div class="chassis-section-heading">
+
+                <h3>遥控方式</h3>
+
+                <span id="control-source-label">
+                    等待连接
+                </span>
+
+            </div>
+
+            <div class="chassis-actions">
+
+                <button type="button"
+                    id="control-source-joystick"
+                    class="motor-control-button">
+                    无线手柄控制
+                </button>
+
+                <button type="button"
+                    id="control-source-keyboard"
+                    class="motor-control-button">
+                    键盘 / 网页控制
+                </button>
+
+            </div>
+
+            <p id="control-source-hint"
+                class="chassis-safety-note">
+                默认无线手柄模式
+            </p>
+
             <div class="ros2-source-grid">
 
                 <div
@@ -376,6 +407,12 @@ function getArmBlockedReasons() {
 
     const reasons = [];
 
+    if (data.control_source === "joystick") {
+
+        reasons.push("手柄模式请长按实体使能键授权");
+
+    }
+
     if (state.arming) {
 
         reasons.push("正在申请 ROS2 控制权");
@@ -464,6 +501,11 @@ export function ros2BlocksManual() {
 
     return (
 
+        !state.available ||
+
+        state.snapshot?.control_source !== "keyboard" ||
+
+
         state.arming ||
 
         state.stopping ||
@@ -488,6 +530,54 @@ function render() {
     const data = state.available
         ? state.snapshot
         : null;
+
+    const source = data?.control_source;
+
+    const joyButton = query("#control-source-joystick");
+    const keyboardButton = query("#control-source-keyboard");
+
+    const busy =
+        !data || state.stopping || state.arming;
+
+    joyButton.disabled =
+        busy || source === "joystick";
+
+    keyboardButton.disabled =
+        busy || source === "keyboard";
+
+    joyButton.classList.toggle(
+        "is-primary",
+        source === "joystick"
+    );
+
+    keyboardButton.classList.toggle(
+        "is-primary",
+        source === "keyboard"
+    );
+
+    text(
+        "control-source-label",
+        source === "joystick"
+            ? "无线手柄"
+            : source === "keyboard"
+                ? "键盘 / 网页"
+                : "状态未知"
+    );
+
+    text(
+        "control-source-hint",
+        source === "joystick"
+            ? (
+                data?.ros2_motion?.fresh_zero_seen
+                && data?.ros2_motion?.armed
+            )
+                ? "手柄已授权，可以控制小车。"
+                : "摇杆回中，长按使能键。"
+                    + (data?.controller_arm_feedback ?? "")
+            : source === "keyboard"
+                ? "开启底盘使能后使用WASD或虚拟摇杆。"
+                : "等待机器人状态。"
+    );
 
     const motion = data?.motion ?? {};
 
@@ -915,6 +1005,71 @@ async function disarm() {
 // 7. 页面初始化
 // =====================================================
 
+/*
+ * @description : 安全切换底盘控制源
+ * @param source : joystick或keyboard
+ */
+async function switchControlSource(source) {
+
+    if (state.stopping || state.arming || !state.available) {
+        return;
+    }
+
+    const epoch = state.snapshot.arm_epoch;
+
+    ++state.revision;
+
+    state.stopping = true;
+    state.available = false;
+
+    feedback("正在停车并切换控制源。", "pending");
+
+    render();
+
+    try {
+
+        const result = await post(
+            "/api/motion/source",
+            {
+                source,
+                arm_epoch: epoch
+            },
+            { timeout: REQUEST_TIMEOUT }
+        );
+
+        if (result?.success !== true) {
+
+            throw new Error(
+                result?.message ?? "切换失败"
+            );
+
+        }
+
+        feedback(
+            "控制源切换成功，请重新授权。",
+            "success"
+        );
+
+    } catch (error) {
+
+        feedback(
+            "切换未确认：" + error.message,
+            "error"
+        );
+
+    } finally {
+
+        state.stopping = false;
+
+        await refresh();
+
+        render();
+
+    }
+
+}
+
+
 export function mountROS2Panel(container) {
 
     if (state.root) return true;
@@ -928,6 +1083,18 @@ export function mountROS2Panel(container) {
     state.root = wrapper.firstElementChild;
 
     container.prepend(state.root);
+
+    query("#control-source-joystick")
+        .addEventListener(
+            "click",
+            () => switchControlSource("joystick")
+        );
+
+    query("#control-source-keyboard")
+        .addEventListener(
+            "click",
+            () => switchControlSource("keyboard")
+        );
 
     query("#ros2-arm")
         .addEventListener("click", arm);
