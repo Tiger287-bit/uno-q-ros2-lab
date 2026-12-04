@@ -9,7 +9,7 @@
 export const APP_CONFIG = Object.freeze({
 
     name: "Motor PID Lab",
-    version: "0.6.2",
+    version: "0.6.3",
     platform: "Arduino UNO Q",
     description: "Robot Base Motion Control & PID Tuning"
 

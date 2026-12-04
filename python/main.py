@@ -54,7 +54,7 @@ from services.encoder_telemetry_service import (
 
 APP_NAME = "Motor PID Lab"
 
-APP_VERSION = "0.6.2"
+APP_VERSION = "0.6.3"
 
 WEBUI_PORT = 7000
 
@@ -2417,7 +2417,8 @@ def handle_slam_action(payload: dict):
 
     if action not in (
         "start", "stop", "save", "preview", "load",
-        "manual_open", "manual_close", "manual_pose"
+        "manual_open", "manual_close", "manual_pose",
+        "nav_plan", "nav_clear"
     ):
 
         return {
@@ -2437,7 +2438,8 @@ def handle_slam_action(payload: dict):
         # 启动、保存、加载地图前必须确认底盘静止。
         if action in (
             "start", "save", "load",
-            "manual_open", "manual_close", "manual_pose"
+            "manual_open", "manual_close", "manual_pose",
+            "nav_plan"
         ):
 
             if (

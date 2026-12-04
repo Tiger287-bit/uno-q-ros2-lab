@@ -29,7 +29,9 @@ const state = {
     draft: null,
     drag: null,
     settingPose: false,
-    requestRevision: 0
+    requestRevision: 0,
+
+    selectingGoal: false
 };
 
 function query(selector) {
@@ -146,6 +148,12 @@ function drawMap(map) {
         w * scale,
         h * scale
     );
+
+    if (navigation) {
+
+        drawNavigationPath(ctx, map);
+
+    }
 
     // SLAM位姿转换为地图栅格坐标。
     const draft =
@@ -340,7 +348,228 @@ function pointerToWorld(event, bounded = true) {
 /*
  * @description : 开始设置机器人初始位姿
  */
+/*
+ * @description : 世界坐标转换为Canvas坐标
+ */
+function worldToCanvas(point) {
+
+    const map = state.lastMap;
+    const view = state.view;
+
+    const [mx, my, angle] = map.origin;
+
+    const dx = point[0] - mx;
+    const dy = point[1] - my;
+
+    const gx = (
+        Math.cos(angle) * dx +
+        Math.sin(angle) * dy
+    ) / map.resolution;
+
+    const gy = (
+        -Math.sin(angle) * dx +
+        Math.cos(angle) * dy
+    ) / map.resolution;
+
+    return [
+        view.ox + gx * view.scale,
+        view.oy + (view.h - gy) * view.scale
+    ];
+
+}
+
+/*
+ * @description : 绘制全局规划路径及目标点
+ */
+function drawNavigationPath(ctx, map) {
+
+    const plan = map.nav_plan;
+
+    if (
+        !plan ||
+        plan.revision !== map.manual_revision ||
+        state.settingPose ||
+        state.draft
+    ) return;
+
+    const points = plan.points.map(worldToCanvas);
+
+    if (!points.length) return;
+
+    ctx.save();
+
+    ctx.strokeStyle =
+        plan.valid ? "#2563eb" : "#f59e0b";
+
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    if (!plan.valid) {
+
+        ctx.setLineDash([6, 5]);
+
+    }
+
+    ctx.beginPath();
+
+    ctx.moveTo(...points[0]);
+
+    for (const point of points.slice(1)) {
+
+        ctx.lineTo(...point);
+
+    }
+
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    const [x, y] = worldToCanvas(plan.goal);
+
+    ctx.fillStyle = "#ef4444";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "bold 12px sans-serif";
+
+    ctx.fillText("GOAL", x + 11, y - 10);
+
+    ctx.restore();
+
+}
+
+/*
+ * @description : 判断是否允许规划导航路径
+ */
+function canPlanNavigation() {
+
+    return Boolean(
+        state.status?.success &&
+        state.status?.manual_active &&
+        state.status?.manual_ready &&
+        state.lastMap?.kind === "manual" &&
+        state.lastMap.manual_revision ===
+            state.status.manual_revision &&
+        !state.lastMap.pose_stale &&
+        !state.busy &&
+        !activeOperation &&
+        !state.settingPose &&
+        !state.draft
+    );
+
+}
+
+/*
+ * @description : 更新路径规划按钮及状态
+ */
+function renderPlannerControls() {
+
+    if (!navigation) return;
+
+    const ready = canPlanNavigation();
+
+    const plan = state.lastMap?.nav_plan;
+
+    query("#slam-nav-goal").disabled = !ready;
+
+    query("#slam-nav-replan").disabled =
+        !ready || !plan;
+
+    query("#slam-nav-clear").disabled =
+        state.busy || activeOperation || !plan;
+
+    const info = query("#slam-nav-plan-info");
+
+    if (state.selectingGoal && !ready) {
+
+        state.selectingGoal = false;
+
+        query("#slam-canvas").style.cursor = "default";
+
+    }
+
+    if (state.selectingGoal) {
+
+        info.textContent = "请点击地图目标位置";
+
+    } else if (state.busy || activeOperation) {
+
+        info.textContent = "正在处理……";
+
+    } else if (plan && plan.valid && ready) {
+
+        info.textContent =
+            `路径长度：${plan.length_m.toFixed(2)} m` +
+            ` · 耗时：${plan.duration_ms} ms`;
+
+    } else if (plan) {
+
+        info.textContent = "路径已过期，请重新规划";
+
+    } else {
+
+        info.textContent = ready
+            ? "请选择导航目标"
+            : "请先加载地图并应用初始位姿";
+
+    }
+
+}
+
+/*
+ * @description : 开始选择导航目标点
+ */
+function beginGoalSelection() {
+
+    if (!canPlanNavigation()) return;
+
+    state.selectingGoal = true;
+
+    query("#slam-canvas").style.cursor = "crosshair";
+
+    feedback("停车后点击地图白色区域。");
+
+    renderPlannerControls();
+
+}
+
+/*
+ * @description : 处理用户选择的目标位置
+ */
+function selectNavigationGoal(event) {
+
+    if (
+        !state.selectingGoal ||
+        !canPlanNavigation()
+    ) return;
+
+    const goal = pointerToWorld(event);
+
+    if (!goal) return;
+
+    state.selectingGoal = false;
+
+    query("#slam-canvas").style.cursor = "default";
+
+    action("nav_plan", "", {
+        x: goal[0],
+        y: goal[1],
+        revision: state.lastMap.manual_revision
+    });
+
+}
+
 function beginCalibration() {
+
+    state.selectingGoal = false;
 
     if (!state.status?.manual_active) return;
 
@@ -611,6 +840,8 @@ function renderManualControls() {
         state.settingPose ||
         Boolean(state.drag);
 
+    renderPlannerControls();
+
     if (active) {
 
 
@@ -637,7 +868,13 @@ async function action(action, name = "", extra = {}) {
     if (state.busy || activeOperation) return;
 
     const allowed = navigation
-        ? ["manual_open", "manual_close", "manual_pose"]
+        ? [
+            "manual_open",
+            "manual_close",
+            "manual_pose",
+            "nav_plan",
+            "nav_clear"
+        ]
         : ["start", "stop", "save", "preview", "load"];
 
     if (!allowed.includes(action)) return;
@@ -685,6 +922,8 @@ async function action(action, name = "", extra = {}) {
 
         if (action.startsWith("manual_")) {
 
+            state.selectingGoal = false;
+
             state.draft = null;
             state.drag = null;
             state.settingPose = false;
@@ -703,6 +942,8 @@ async function action(action, name = "", extra = {}) {
         }
 
         feedback({
+            nav_plan: "规划成功，尚未执行运动。",
+            nav_clear: "已清除导航路径。",
             manual_open: "地图已加载，请设置初始位姿。",
             manual_close: "已退出历史地图定位模式。",
             manual_pose: "初始位姿已生效，青色箭头实时跟踪机器人。",
@@ -1202,6 +1443,42 @@ function initializePage() {
         section.querySelector("#slam-feedback").textContent =
             "选择历史地图，停车后设置机器人初始位姿。";
 
+        const plannerControls = section.querySelector(
+            ".slam-manual-controls"
+        );
+
+        plannerControls.insertAdjacentHTML("afterend", `
+            <h3>全局路径规划</h3>
+
+            <div class="slam-manual-controls">
+
+                <button id="slam-nav-goal">
+                    选择目标点
+                </button>
+
+                <button id="slam-nav-replan">
+                    重新规划
+                </button>
+
+                <button id="slam-nav-clear">
+                    清除路径
+                </button>
+
+                <p id="slam-nav-plan-info"
+                   class="slam-help"
+                   style="grid-column:1/-1">
+                    等待定位
+                </p>
+
+                <p class="slam-help"
+                   style="grid-column:1/-1">
+                    蓝色：规划路径 · 红色：目标点
+                    · 橙色虚线：过期路径
+                </p>
+
+            </div>
+        `);
+
         // 避免两个页面出现重复的HTML元素ID。
         section.querySelectorAll("[id]").forEach(element => {
 
@@ -1355,6 +1632,38 @@ function initializePage() {
     );
 
     canvas.style.touchAction = "none";
+
+    query("#slam-nav-goal").onclick =
+        beginGoalSelection;
+
+    query("#slam-nav-replan").onclick = () => {
+
+        const plan = state.lastMap?.nav_plan;
+
+        if (!plan || !canPlanNavigation()) return;
+
+        action("nav_plan", "", {
+            x: plan.requested_goal[0],
+            y: plan.requested_goal[1],
+            revision: state.lastMap.manual_revision
+        });
+
+    };
+
+    query("#slam-nav-clear").onclick = () => {
+
+        state.selectingGoal = false;
+
+        query("#slam-canvas").style.cursor = "default";
+
+        action("nav_clear");
+
+    };
+
+    canvas.addEventListener(
+        "click",
+        selectNavigationGoal
+    );
 
     renderManualControls();
 

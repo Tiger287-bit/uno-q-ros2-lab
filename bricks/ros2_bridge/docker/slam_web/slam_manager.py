@@ -75,7 +75,14 @@ def yaw_from_quaternion(q):
 from manual_map import ManualMapMixin
 
 
-class SlamManager(ManualMapMixin, Node):
+from path_planner import NavigationPlannerMixin
+
+
+class SlamManager(
+    NavigationPlannerMixin,
+    ManualMapMixin,
+    Node
+):
 
     def __init__(self):
         """
@@ -104,6 +111,8 @@ class SlamManager(ManualMapMixin, Node):
         self.load_failed = False
 
         self.init_manual_map()
+
+        self.init_navigation_planner()
 
         MAP_ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -850,6 +859,8 @@ class SlamManager(ManualMapMixin, Node):
 
             data["manual_revision"] = self.manual_revision
 
+            data["nav_plan"] = self.get_navigation_plan()
+
             data["pose"] = None
             data["pose_stale"] = False
             data["pose_age_s"] = None
@@ -907,7 +918,27 @@ class SlamManager(ManualMapMixin, Node):
 
                 raise RuntimeError("请先退出历史地图定位模式")
 
-            if action == "manual_open":
+            if action in (
+                "manual_open",
+                "manual_close",
+                "manual_pose",
+                "start",
+                "stop",
+                "preview",
+                "load"
+            ):
+
+                self.clear_navigation_plan()
+
+            if action == "nav_plan":
+
+                self.create_navigation_plan(payload)
+
+            elif action == "nav_clear":
+
+                self.clear_navigation_plan()
+
+            elif action == "manual_open":
 
                 self.open_manual_map(payload.get("name"))
 
