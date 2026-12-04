@@ -1,8 +1,0 @@
-ARG BASE_IMAGE=uno-q-ros2-lab:0.6.3-goal1
-
-FROM ${BASE_IMAGE}
-
-COPY slam_web/slam_manager.py \
-     /opt/uno_q_slam/web/slam_manager.py
-
-WORKDIR /ros_ws
