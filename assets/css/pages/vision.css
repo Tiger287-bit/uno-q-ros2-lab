@@ -1,0 +1,368 @@
+/*
+ * @description : UNO Q视觉识别页面样式
+ */
+
+.vision-page[hidden] {
+    display: none !important;
+}
+
+.vision-page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+}
+
+.vision-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.vision-panel {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #283344;
+    border-radius: 12px;
+    background: #151c27;
+}
+
+.vision-metrics span {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #91a1b6;
+}
+
+.vision-metrics strong {
+    display: block;
+    font-size: 21px;
+    color: #e4edf5;
+}
+
+.vision-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.vision-heading,
+.vision-result-heading,
+.vision-preview-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.vision-panel h3 {
+    font-size: 16px;
+    margin: 0 0 12px;
+    color: #e4edf5;
+}
+
+#vision-preview {
+    /* 顺时针旋转90度后的竖屏视频预览。 */
+    width: min(100%, 480px);
+    height: auto;
+    aspect-ratio: 3 / 4;
+    display: block;
+    box-sizing: border-box;
+    border: 1px solid #283344;
+    border-radius: 8px;
+    background: #080c11;
+    margin: 14px auto 0;
+}
+
+.vision-preview-footer {
+    font-size: 12px;
+    color: #91a1b6;
+    margin-top: 12px;
+}
+
+#vision-preview-link {
+    color: #39c5bb;
+    text-decoration: none;
+}
+
+.vision-panel button {
+    border: 1px solid #34465a;
+    border-radius: 7px;
+    padding: 10px 16px;
+    background: #223040;
+    color: #e4edf5;
+    cursor: pointer;
+}
+
+.vision-panel button:hover {
+    border-color: #39c5bb;
+}
+
+#vision-apply {
+    width: 100%;
+    margin-top: 14px;
+    background: #39c5bb;
+    border-color: #39c5bb;
+    color: #102421;
+}
+
+#vision-apply:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+#vision-confidence {
+    width: 100%;
+    accent-color: #39c5bb;
+}
+
+#vision-confidence-value {
+    color: #39c5bb;
+}
+
+.vision-result {
+    padding: 12px 0;
+    border-bottom: 1px solid #283344;
+}
+
+.vision-result-heading {
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+.vision-result-heading span {
+    color: #39c5bb;
+}
+
+.vision-progress {
+    height: 6px;
+    border-radius: 6px;
+    background: #283344;
+    overflow: hidden;
+}
+
+.vision-progress > div {
+    height: 100%;
+    border-radius: 6px;
+    background: #39c5bb;
+    transition: width .15s ease;
+}
+
+.vision-muted {
+    font-size: 13px;
+    line-height: 1.7;
+    color: #91a1b6;
+    overflow-wrap: anywhere;
+}
+
+.vision-panel hr {
+    border: 0;
+    border-top: 1px solid #283344;
+    margin: 22px 0;
+}
+
+#vision-state {
+    color: #91a1b6;
+    font-size: 14px;
+}
+
+#vision-state[data-phase="detected"] {
+    color: #39c5bb;
+}
+
+#vision-state[data-phase="error"] {
+    color: #f87171;
+}
+
+@media (max-width: 1000px) {
+
+    .vision-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vision-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .vision-panel {
+        padding: 12px;
+    }
+
+    .vision-metrics strong {
+        font-size: 16px;
+    }
+
+}
+
+
+/* =====================================================
+ * VISION_LAYOUT_V2
+ * @description : 大尺寸视频及右侧设备信息布局
+ * ===================================================== */
+
+.vision-page {
+    max-width: 1800px;
+    width: 100%;
+}
+
+.vision-page .vision-layout {
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(280px, 340px);
+
+    gap: 18px;
+    align-items: start;
+}
+
+.vision-page .vision-metrics {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+
+    margin: 14px 0;
+}
+
+.vision-page .vision-metrics .vision-panel {
+    padding: 12px;
+
+    border: 1px solid #283344;
+
+    background: #101720;
+
+    border-radius: 8px;
+}
+
+.vision-page .vision-metrics span {
+    color: #91a1b6;
+
+    font-size: 12px;
+
+    margin-bottom: 6px;
+}
+
+.vision-page .vision-metrics strong {
+    font-size: 17px;
+
+    overflow-wrap: anywhere;
+}
+
+/* 扩大预览区域，为Runner内部边距及画面预留高度。 */
+.vision-page #vision-preview {
+    width: min(100%, 640px);
+
+    max-width: 100%;
+
+    height: auto;
+
+    aspect-ratio: 5 / 9;
+
+    display: block;
+
+    box-sizing: border-box;
+
+    margin: 12px auto 0;
+
+    border: 0;
+
+    border-radius: 8px;
+
+    background: #080c11;
+}
+
+.vision-page .vision-preview-footer {
+    margin-top: 14px;
+}
+
+@media (max-width: 1000px) {
+
+    .vision-page .vision-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+
+/* =====================================================
+ * @description : 竖屏视频自适应布局 V3
+ *                根据浏览器高度调整预览区域
+ * ===================================================== */
+
+.vision-page {
+    --preview-height: clamp(
+        420px,
+        calc(100dvh - 210px),
+        1280px
+    );
+
+    --preview-width: calc(
+        var(--preview-height) * 5 / 9
+    );
+
+    max-width: 100%;
+    width: 100%;
+}
+
+.vision-page .vision-layout {
+    grid-template-columns:
+        minmax(0, calc(var(--preview-width) + 24px))
+        minmax(300px, 480px);
+
+    justify-content: center;
+    align-items: start;
+    gap: 16px;
+}
+
+/* 缩小视频面板内部空白。 */
+.vision-page .vision-layout > .vision-panel:first-child {
+    padding: 12px;
+}
+
+/* 视频预览填满左侧面板。 */
+.vision-page #vision-preview {
+    display: block;
+
+    width: 100%;
+    max-width: none;
+
+    height: auto;
+    aspect-ratio: 5 / 9;
+
+    margin: 12px 0 0;
+
+    border: none;
+    border-radius: 6px;
+
+    background: #080c11;
+}
+
+/* 右侧设备信息区域。 */
+.vision-page .vision-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vision-page .vision-metrics strong {
+    font-size: 18px;
+}
+
+/* 小屏幕自动切换为上下布局。 */
+@media (max-width: 900px) {
+
+    .vision-page .vision-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vision-page #vision-preview {
+        width: min(100%, var(--preview-width));
+        margin: 12px auto 0;
+    }
+
+}
+

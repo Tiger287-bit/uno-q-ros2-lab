@@ -56,6 +56,14 @@ const ROUTE_META = Object.freeze({
         title: "自主导航"
     },
 
+    [ROUTE_CONFIG.VISION]: {
+
+        eyebrow: "VISION AI",
+
+        title: "物体识别"
+
+    },
+
     [ROUTE_CONFIG.LOGS]: {
         eyebrow: "SYSTEM",
         title: "系统日志"

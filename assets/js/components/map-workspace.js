@@ -34,7 +34,14 @@ const state = {
     selectingGoal: false,
 
     goalDraft: null,
-    goalDrag: null
+    goalDrag: null,
+
+    navStatus: null,
+    navToken: null,
+    navHeartbeatSequence: 0,
+    navStarting: false,
+    navStopping: false,
+    navPolling: false
 };
 
 function query(selector) {
@@ -413,13 +420,27 @@ function drawNavigationPath(ctx, map) {
             ctx.save();
 
             ctx.strokeStyle =
-                plan.valid ? "#2563eb" : "#f59e0b";
+                (
+                    plan.valid ||
+                    (
+                        state.navStatus?.active &&
+                        state.navStatus.plan_id === plan.id
+                    )
+                )
+                    ? "#2563eb"
+                    : "#f59e0b";
 
             ctx.lineWidth = 3;
             ctx.lineJoin = "round";
             ctx.lineCap = "round";
 
-            if (!plan.valid) {
+            if (
+                !plan.valid &&
+                !(
+                    state.navStatus?.active &&
+                    state.navStatus.plan_id === plan.id
+                )
+            ) {
 
                 ctx.setLineDash([6, 5]);
 
@@ -542,6 +563,302 @@ function drawNavigationPath(ctx, map) {
 /*
  * @description : 判断是否允许规划导航路径
  */
+/*
+ * @description : 更新自主导航执行状态
+ */
+function renderNavigationMotion() {
+
+    if (!navigation) return;
+
+    const status = state.navStatus;
+
+    const plan = state.lastMap?.nav_plan;
+
+    const active = Boolean(status?.active);
+
+    const locked =
+        active ||
+        state.navStarting ||
+        state.navStopping;
+
+    query("#slam-nav-start").disabled =
+        !status?.success ||
+        !plan?.valid ||
+        !Number.isFinite(plan?.goal_yaw) ||
+        !canPlanNavigation() ||
+        Boolean(state.goalDraft) ||
+        state.selectingGoal ||
+        locked;
+
+    query("#slam-nav-stop").disabled =
+        !active &&
+        !state.navStarting &&
+        !state.navToken;
+
+    if (locked) {
+
+        for (const id of [
+            "slam-map-select",
+            "slam-manual-open",
+            "slam-manual-close",
+            "slam-set-pose",
+            "slam-confirm-pose",
+            "slam-nav-goal",
+            "slam-nav-confirm",
+            "slam-nav-replan",
+            "slam-nav-clear"
+        ]) {
+
+            query(`#${id}`).disabled = true;
+
+        }
+
+    }
+
+    const info = query("#slam-nav-motion-info");
+
+    if (state.navStarting) {
+
+        info.textContent = "正在申请导航授权……";
+
+    } else if (active) {
+
+        info.textContent =
+            `${status.reason} · ` +
+            `${status.waypoint_index}/` +
+            `${status.waypoint_count - 1}`;
+
+    } else {
+
+        info.textContent =
+            status?.reason ??
+            "等待导航控制器";
+
+    }
+
+    query("#slam-nav-velocity").textContent =
+        `V: ${Number(status?.linear_mmps ?? 0).toFixed(1)} mm/s` +
+        ` · W: ${Number(status?.angular_radps ?? 0).toFixed(2)} rad/s`;
+
+}
+
+
+/*
+ * @description : 请求启动当前有效导航路径
+ */
+async function startNavigation() {
+
+    if (
+        !canPlanNavigation() ||
+        !state.lastMap?.nav_plan?.valid ||
+        state.navStarting ||
+        state.goalDraft ||
+        state.selectingGoal
+    ) return;
+
+    if (!window.confirm(
+        "确认机器人周围安全，且已准备好停车。启动自主导航？"
+    )) return;
+
+    const plan = state.lastMap.nav_plan;
+
+    state.navStarting = true;
+
+    renderNavigationMotion();
+
+    try {
+
+        const status = await get(
+            "/api/navigation/status",
+            { t: Date.now() },
+            { timeout: 1500 }
+        );
+
+        const result = await post(
+            "/api/navigation/start",
+            {
+                confirm: true,
+                arm_epoch: status.arm_epoch,
+                plan_id: plan.id
+            },
+            { timeout: 5000 }
+        );
+
+        if (!result?.success) {
+
+            throw new Error(
+                result?.message ?? "导航授权失败"
+            );
+
+        }
+
+        state.navToken = result.token;
+
+        state.navHeartbeatSequence = 0;
+
+        state.navStatus = result;
+
+        feedback("已启动导航控制器。");
+
+    } catch (error) {
+
+        state.navToken = null;
+
+        feedback(error.message);
+
+    } finally {
+
+        state.navStarting = false;
+
+        renderNavigationMotion();
+
+    }
+
+}
+
+
+/*
+ * @description : 停止自主导航及网页心跳
+ */
+async function stopNavigation() {
+
+    state.navToken = null;
+
+    state.navStopping = true;
+
+    renderNavigationMotion();
+
+    try {
+
+        const result = await post(
+            "/api/navigation/stop",
+            {},
+            { timeout: 3000 }
+        );
+
+        if (!result?.success) {
+
+            throw new Error(
+                result?.message ?? "停车请求失败"
+            );
+
+        }
+
+        state.navStatus = result;
+
+        feedback("已请求停止导航。");
+
+    } catch (error) {
+
+        feedback(error.message);
+
+    } finally {
+
+        state.navStopping = false;
+
+        renderNavigationMotion();
+
+    }
+
+}
+
+
+/*
+ * @description : 更新导航状态及页面安全心跳
+ */
+async function pollNavigationMotion() {
+
+    if (
+        !navigation ||
+        state.navPolling ||
+        !state.root
+    ) return;
+
+    // 离开导航页面时停止刷新心跳。
+    // 后端必须在心跳超时后停车。
+    if (
+        state.root.hidden ||
+        document.visibilityState !== "visible"
+    ) {
+
+        if (state.navToken) {
+
+            state.navToken = null;
+
+            stopNavigation();
+
+        }
+
+        return;
+
+    }
+
+    state.navPolling = true;
+
+    try {
+
+        if (state.navToken) {
+
+            const token = state.navToken;
+
+            const result = await post(
+                "/api/navigation/heartbeat",
+                {
+                    token,
+                    sequence: ++state.navHeartbeatSequence
+                },
+                { timeout: 600 }
+            );
+
+            if (!result?.success) {
+
+                state.navToken = null;
+
+            }
+
+        }
+
+        const result = await get(
+            "/api/navigation/status",
+            { t: Date.now() },
+            { timeout: 800 }
+        );
+
+        if (!result?.success) {
+
+            throw new Error("导航状态不可用");
+
+        }
+
+        state.navStatus = result;
+
+        if (!result.active) {
+
+            state.navToken = null;
+
+        }
+
+    } catch (error) {
+
+        // 通信中断时不继续刷新导航心跳。
+        state.navToken = null;
+
+        state.navStatus = null;
+
+        feedback("导航通信中断，等待后端安全停车。");
+
+    } finally {
+
+        state.navPolling = false;
+
+        renderManualControls();
+
+        renderNavigationMotion();
+
+    }
+
+}
+
 function canPlanNavigation() {
 
     return Boolean(
@@ -555,7 +872,10 @@ function canPlanNavigation() {
         !state.busy &&
         !activeOperation &&
         !state.settingPose &&
-        !state.draft
+        !state.draft &&
+        !state.navStatus?.active &&
+        !state.navStarting &&
+        !state.navStopping
     );
 
 }
@@ -1163,6 +1483,8 @@ function renderManualControls() {
         Boolean(state.drag);
 
     renderPlannerControls();
+
+    renderNavigationMotion();
 
     if (active) {
 
@@ -1831,6 +2153,43 @@ function initializePage() {
             </div>
         `);
 
+        plannerControls.insertAdjacentHTML("afterend", `
+            <h3>自主导航执行</h3>
+
+            <div class="slam-manual-controls">
+
+                <button id="slam-nav-start"
+                        style="background:#39c5bb;color:#102421"
+                        disabled>
+                    开始导航
+                </button>
+
+                <button id="slam-nav-stop"
+                        class="slam-danger"
+                        disabled>
+                    停止导航
+                </button>
+
+                <p id="slam-nav-motion-info"
+                   style="grid-column:1/-1">
+                    等待导航控制器
+                </p>
+
+                <p id="slam-nav-velocity"
+                   class="slam-help"
+                   style="grid-column:1/-1">
+                    V: 0 mm/s · W: 0 rad/s
+                </p>
+
+                <p class="slam-help"
+                   style="grid-column:1/-1">
+                    低速分段跟踪 · 雷达障碍停车 ·
+                    到点调整朝向
+                </p>
+
+            </div>
+        `);
+
         // 避免两个页面出现重复的HTML元素ID。
         section.querySelectorAll("[id]").forEach(element => {
 
@@ -1984,6 +2343,17 @@ function initializePage() {
     );
 
     canvas.style.touchAction = "none";
+
+    query("#slam-nav-start").onclick =
+        startNavigation;
+
+    query("#slam-nav-stop").onclick =
+        stopNavigation;
+
+    window.setInterval(
+        pollNavigationMotion,
+        350
+    );
 
     query("#slam-nav-goal").onclick =
         beginGoalSelection;

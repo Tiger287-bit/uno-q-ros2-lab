@@ -10,6 +10,8 @@ import time
 from arduino.app_utils import App
 from arduino.app_bricks.web_ui import WebUI
 
+from services.vision_service import VisionService
+
 from core.protocol import (
     PROTOCOL_VERSION,
     COMMAND_EVENT,
@@ -42,6 +44,10 @@ from services.lidar_service import (
 from services.motion_control_service import MotionControlService
 from services.ros2_motion_service import ROS2MotionService
 
+from services.navigation_motion_service import (
+    NavigationMotionService
+)
+
 from services.encoder_telemetry_service import (
     EncoderTelemetryService,
     ENCODER_CPR
@@ -54,7 +60,7 @@ from services.encoder_telemetry_service import (
 
 APP_NAME = "Motor PID Lab"
 
-APP_VERSION = "0.6.3"
+APP_VERSION = "0.7.0"
 
 WEBUI_PORT = 7000
 
@@ -72,6 +78,10 @@ logger = logging.getLogger("motor_pid_lab")
 # =====================================================
 
 ui = WebUI(port=WEBUI_PORT)
+
+vision_service = VisionService(
+    camera_device="/dev/video3"
+)
 
 mcu_service = MCUService()
 
@@ -116,6 +126,14 @@ motion_control = MotionControlService(
 
 _control_lock = motion_control.lock
 ros2_motion = ROS2MotionService(ros2_service, motion_control)
+
+navigation_motion = NavigationMotionService(
+    motion_control,
+    ros2_service,
+    lidar_service,
+    lambda: get_ros2_driver_state(),
+    lambda: invalidate_joy_press()
+)
 _ros2_arm_epoch = 0
 
 # 手柄实体授权状态。
@@ -1776,7 +1794,13 @@ def get_lidar_policy():
 
         reasons.append("运动心跳余量不足")
 
-    elif not ros2_motion.status()["fresh_zero_seen"]:
+    elif not (
+        ros2_motion.status()["fresh_zero_seen"]
+        or (
+            navigation_motion.owns()
+            and navigation_motion.zero_seen
+        )
+    ):
 
         reasons.append("尚未确认初始零速度指令")
 
@@ -2073,6 +2097,21 @@ def get_ros2_driver_state():
 
     return {
         "telemetry_fresh": fresh,
+
+        # 最近一次底盘遥测接收时间。
+        "telemetry_at": (
+            _latest_telemetry_at if fresh else None
+        ),
+
+        # 双轮实际速度，单位mm/s。
+        "right_mmps": data.get(
+            "motors", {}
+        ).get("M1", {}).get("actual_mmps"),
+
+        "left_mmps": data.get(
+            "motors", {}
+        ).get("M2", {}).get("actual_mmps"),
+
         "mcu_ready": mcu_ready,
         "enabled": data.get("driver_enabled"),
         "fault": data.get("driver_fault"),
@@ -2376,6 +2415,12 @@ def disarm_ros2_motion(payload: dict):
 
         try:
 
+            if navigation_motion.owns():
+
+                navigation_motion.stop_task(
+                    "用户请求底盘停车"
+                )
+
             if motion_control.get_status()["mode"] in ("fault", "webui"):
 
                 motion_control.disable_and_release(
@@ -2393,6 +2438,155 @@ def disarm_ros2_motion(payload: dict):
                 "success": False,
                 "message": str(error)
             }
+
+
+def get_navigation_status():
+    """
+    @description : 获取导航任务及授权状态
+    """
+
+    with _control_lock:
+
+        return {
+            "success": True,
+            "arm_epoch": _ros2_arm_epoch,
+            **navigation_motion.status()
+        }
+
+
+def start_navigation(payload: dict):
+    """
+    @description : 显式授权自主导航
+    @param payload : 路径ID及授权代次
+    """
+
+    global _ros2_arm_epoch
+
+    if (
+        not isinstance(payload, dict)
+        or payload.get("confirm") is not True
+    ):
+
+        return {
+            "success": False,
+            "message": "需要明确确认导航启动"
+        }
+
+    with _control_lock:
+
+        revision = _slam_revision
+
+        if (
+            _slam_busy
+            or motion_control.is_claimed()
+            or payload.get("arm_epoch") != _ros2_arm_epoch
+        ):
+
+            return {
+                "success": False,
+                "message": "授权状态变化，请停车后重试"
+            }
+
+    try:
+
+        snapshot = navigation_motion.read_snapshot()
+
+        with _control_lock:
+
+            if (
+                _slam_busy
+                or revision != _slam_revision
+                or motion_control.is_claimed()
+                or payload.get("arm_epoch") != _ros2_arm_epoch
+                or not get_ros2_driver_state()["ready_for_arm"]
+                or _latest_telemetry is None
+            ):
+
+                raise RuntimeError("底盘或地图状态发生变化")
+
+            raw = _latest_telemetry.get(
+                "chassis", {}
+            ).get("raw_odom")
+
+            reason = can_reset_odom(
+                _latest_telemetry,
+                raw
+            )
+
+            if reason:
+
+                raise RuntimeError(reason)
+
+            _ros2_arm_epoch += 1
+
+            invalidate_joy_press()
+
+            token = navigation_motion.start_task(
+                snapshot,
+                payload.get("plan_id")
+            )
+
+            return {
+                "success": True,
+                "token": token,
+                **navigation_motion.status()
+            }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
+
+
+def stop_navigation(payload: dict):
+    """
+    @description : 停止当前导航任务
+    """
+
+    global _ros2_arm_epoch
+
+    with _control_lock:
+
+        _ros2_arm_epoch += 1
+
+        invalidate_joy_press()
+
+        try:
+
+            navigation_motion.stop_task(
+                "用户停止导航"
+            )
+
+            return {
+                "success": True,
+                **navigation_motion.status()
+            }
+
+        except Exception as error:
+
+            return {
+                "success": False,
+                "message": str(error)
+            }
+
+
+def navigation_heartbeat(payload: dict):
+    """
+    @description : 更新自主导航网页心跳
+    """
+
+    if not isinstance(payload, dict):
+
+        return {"success": False}
+
+    return {
+        "success": navigation_motion.heartbeat(
+            payload.get("token"),
+            payload.get("sequence")
+        )
+    }
 
 
 def handle_slam_action(payload: dict):
@@ -2433,6 +2627,13 @@ def handle_slam_action(payload: dict):
             return {
                 "success": False,
                 "message": "已有SLAM操作正在执行"
+            }
+
+        if navigation_motion.owns():
+
+            return {
+                "success": False,
+                "message": "请先停止自主导航"
             }
 
         # 启动、保存、加载地图前必须确认底盘静止。
@@ -2532,6 +2733,38 @@ def initialize_webui():
     )
 
     ui.expose_api("GET", "/api/motion/status", get_motion_status)
+
+    ui.expose_api(
+        "GET",
+        "/api/vision/status",
+        vision_service.status
+    )
+
+    ui.expose_api(
+        "POST",
+        "/api/vision/confidence",
+        vision_service.set_confidence
+    )
+
+    ui.expose_api(
+        "GET", "/api/navigation/status",
+        get_navigation_status
+    )
+
+    ui.expose_api(
+        "POST", "/api/navigation/start",
+        start_navigation
+    )
+
+    ui.expose_api(
+        "POST", "/api/navigation/stop",
+        stop_navigation
+    )
+
+    ui.expose_api(
+        "POST", "/api/navigation/heartbeat",
+        navigation_heartbeat
+    )
 
     ui.expose_api(
         "POST",
@@ -2676,13 +2909,21 @@ def main():
 
     try:
         ros2_motion.start()
+
+        navigation_motion.start()
         App.run(
             user_loop=user_loop
         )
     finally:
 
         try:
-            ros2_motion.stop()
+            try:
+
+                navigation_motion.shutdown()
+
+            finally:
+
+                ros2_motion.stop()
         finally:
             shutdown_motion()
 

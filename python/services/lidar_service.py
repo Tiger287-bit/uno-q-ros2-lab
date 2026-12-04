@@ -78,6 +78,9 @@ class LidarService:
 
         self._latest = None
 
+        # 导航安全层使用最近一次完整扫描。
+        self._nav_scan = None
+
     def tick(self, eligible, dynamic=False):
         """
         @description : 执行一次非追赶式雷达读取调度
@@ -224,6 +227,17 @@ class LidarService:
                 self._status = "publish_unavailable"
 
                 return False
+
+            # 包含整圈扫描时间及估算传输延迟。
+            self._nav_scan = (
+                time.monotonic() -
+                (
+                    estimated_age_ms +
+                    frame["period_ms"]
+                ) / 1000.0,
+                tuple(frame["ranges_mm"]),
+                tuple(frame["observed"])
+            )
 
             self._last_stamp_ns = stamp_ns
 

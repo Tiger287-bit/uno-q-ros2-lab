@@ -55,6 +55,8 @@ import { initializeSlamPage } from "./pages/slam.js";
 
 import { initializeNavigationPage } from "./pages/navigation.js";
 
+import { initializeVisionPage } from "./pages/vision.js";
+
 
 // =====================================================
 // 1. 应用运行状态
@@ -404,6 +406,14 @@ function initializeApplication() {
     if (!initializeNavigationPage()) {
 
         console.error("Navigation page initialization failed.");
+
+    }
+
+    if (!initializeVisionPage()) {
+
+        console.error(
+            "Vision page initialization failed."
+        );
 
     }
 

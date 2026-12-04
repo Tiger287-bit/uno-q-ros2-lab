@@ -841,6 +841,32 @@ class SlamManager(
                 "maps": self.list_maps()
             }
 
+    def navigation_snapshot(self):
+        """
+        @description : 提供导航运动控制所需轻量级快照
+        """
+
+        with self.data_lock:
+
+            age = (
+                max(0.0, time.monotonic() - self.pose_at)
+                if self.pose_at is not None
+                else None
+            )
+
+            return {
+                "success": True,
+                "manual_ready": self.manual_ready(),
+                "revision": self.manual_revision,
+                "pose": (
+                    self.pose["value"]
+                    if self.pose else None
+                ),
+                "pose_age_s": age,
+                "plan": self.get_navigation_plan(),
+                "sample_ns": time.time_ns()
+            }
+
     def get_map(self):
         """
         @description : 返回地图图像和最近机器人位姿
@@ -1041,6 +1067,12 @@ def main():
             if self.path == "/status":
 
                 self.reply(node.status())
+
+            elif self.path == "/nav/state":
+
+                self.reply(
+                    node.navigation_snapshot()
+                )
 
             elif self.path == "/map":
 
