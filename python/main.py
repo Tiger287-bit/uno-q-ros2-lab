@@ -1090,6 +1090,84 @@ def handle_motor_command(sid, message):
             # 11.4 开环 PWM 控制
             # -----------------------------------------
 
+            # 双轮开环PWM联合输出。
+            # 复用已有控制权仲裁及单轮RPC接口。
+
+            if command == "motor.set_pwms":
+
+                require_controller(sid)
+
+                m1_pwm = payload.get("m1_pwm")
+                m2_pwm = payload.get("m2_pwm")
+
+                # 两轮参数必须在实际下发之前全部验证。
+                for value in (m1_pwm, m2_pwm):
+
+                    if (
+                        type(value) is not int
+                        or not -255 <= value <= 255
+                    ):
+
+                        raise ValueError(
+                            "Dual motor PWM out of range."
+                        )
+
+                try:
+
+                    # 先下发M1右轮PWM。
+                    m1_result = mcu_service.set_motor_pwm(
+                        "M1",
+                        m1_pwm
+                    )
+
+                    # 再次确认当前控制权仍然有效。
+                    require_controller(sid)
+
+                    # 再下发M2左轮PWM。
+                    m2_result = mcu_service.set_motor_pwm(
+                        "M2",
+                        m2_pwm
+                    )
+
+                except Exception:
+
+                    # 任意一轮失败，尝试关闭双轮驱动器，
+                    # 同时撤销当前WebUI运动控制权。
+                    try:
+
+                        disable_and_release()
+
+                    except Exception:
+
+                        logger.exception(
+                            "Dual PWM safety stop failed."
+                        )
+
+                    raise
+
+                logger.info(
+                    "Dual PWM applied: M1=%s, M2=%s",
+                    m1_pwm,
+                    m2_pwm
+                )
+
+                return create_command_ack(
+                    command,
+                    True,
+                    {
+                        "motors": {
+                            "M1": {
+                                "pwm": m1_pwm,
+                                "result": m1_result
+                            },
+                            "M2": {
+                                "pwm": m2_pwm,
+                                "result": m2_result
+                            }
+                        }
+                    }
+                )
+
             if command == "motor.set_pwm":
 
                 require_controller(sid)

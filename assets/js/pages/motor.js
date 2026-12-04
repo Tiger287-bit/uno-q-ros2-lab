@@ -46,6 +46,9 @@ const pageState = {
     lastTelemetryAt: 0,
     pending: new Map(),
 
+    // 当前等待确认的双轮PWM指令。
+    dualPending: null,
+
     direction: {
         M1: "forward",
         M2: "forward"
@@ -269,6 +272,13 @@ function createPage() {
                             关闭驱动器
                         </button>
 
+                        <!-- DUAL_PWM_OUTPUT_V1 -->
+
+                        <button class="motor-control-button is-primary"
+                                data-action="apply-both">
+                            双轮同步输出
+                        </button>
+
                         <button class="motor-control-button"
                                 data-action="stop-all">
                             双轮停止
@@ -403,7 +413,7 @@ function disableDriver() {
 /*
  * @description : 执行控制指令并跟踪 ACK
  */
-function execute(action) {
+function execute(action, dual = false) {
 
     try {
 
@@ -413,11 +423,44 @@ function execute(action) {
 
             pageState.pending.delete(id);
 
-            feedback("指令确认超时", "error");
+            if (pageState.dualPending === id) {
+
+                pageState.dualPending = null;
+
+                // 双轮指令确认超时，尝试关闭驱动器。
+                if (
+                    !pageState.root.hidden &&
+                    isSocketConnected()
+                ) {
+
+                    execute(disableDriver);
+
+                }
+
+                feedback(
+                    "双轮输出确认超时，请确认驱动器已停止。",
+                    "error"
+                );
+
+            } else {
+
+                feedback("指令确认超时", "error");
+
+            }
+
+            render();
 
         }, 3000);
 
         pageState.pending.set(id, timer);
+
+        if (dual) {
+
+            pageState.dualPending = id;
+
+        }
+
+        render();
 
         feedback("等待 MCU 确认", "pending");
 
@@ -525,13 +568,23 @@ function render() {
 
     query('[data-action="refresh"]').disabled = !ready;
 
+    // 双轮输出必须等待驱动器就绪及上一条指令完成。
+    query('[data-action="apply-both"]').disabled =
+        !ready ||
+        !enabled ||
+        fault ||
+        pageState.pending.size > 0;
+
     pageState.root.querySelectorAll(
         '[data-action="apply"],' +
         '[data-action="direction"],' +
         '[data-slider],[data-number]'
     ).forEach(element => {
 
-        element.disabled = !enabled || fault;
+        element.disabled =
+            !enabled ||
+            fault ||
+            pageState.dualPending !== null;
 
     });
 
@@ -582,6 +635,12 @@ function handleAck(message) {
 
     pageState.pending.delete(id);
 
+    if (pageState.dualPending === id) {
+
+        pageState.dualPending = null;
+
+    }
+
     const payload = message.payload ?? {};
 
     feedback(
@@ -607,6 +666,8 @@ function handleStatus(event) {
         }
 
         pageState.pending.clear();
+
+        pageState.dualPending = null;
 
         feedback("MCU 未连接，电机状态无法确认", "warning");
 
@@ -685,7 +746,37 @@ function handleClick(event) {
             render();
             break;
 
+        case "apply-both":
+
+            if (
+                !isReady() ||
+                pageState.telemetry.driver_enabled !== true ||
+                pageState.telemetry.driver_fault !== false ||
+                pageState.pending.size > 0
+            ) {
+
+                return;
+
+            }
+
+            execute(() => sendMCUCommand(
+                "motor.set_pwms",
+                {
+                    m1_pwm: pageState.direction.M1 === "forward"
+                        ? pageState.pwm.M1
+                        : -pageState.pwm.M1,
+
+                    m2_pwm: pageState.direction.M2 === "forward"
+                        ? pageState.pwm.M2
+                        : -pageState.pwm.M2
+                }
+            ), true);
+
+            break;
+
         case "apply":
+            if (pageState.dualPending !== null) return;
+
             execute(() => sendMotorPWM(
                 id,
                 pageState.pwm[id],
