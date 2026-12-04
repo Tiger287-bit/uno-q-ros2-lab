@@ -1,17 +1,26 @@
+
 services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.6.4
+    # 自动构建 ROS2 镜像
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+
+    # 构建后的镜像名称
+    image: uno-q-ros2
+
+    # 使用本地 Dockerfile 构建，而不是从仓库拉取成品镜像
+    pull_policy: build
 
     # 无线手柄输入设备
     devices:
-
       - "/dev/input/event2:/dev/input/event2:rw"
 
+    # 地图持久化存储
     volumes:
-      - "/home/arduino/ArduinoApps/ros2_test/bricks/ros2_bridge/maps:/maps:rw"
-
+      - "./maps:/maps:rw"
       - "/run/udev:/run/udev:ro"
 
     # 无线手柄设备访问权限
@@ -21,19 +30,14 @@ services:
     init: true
 
     ports:
-
       - "8765:8765"
 
     environment:
-
       ROS_DOMAIN_ID: "0"
-
       PYTHONUNBUFFERED: "1"
 
     healthcheck:
-
       test:
-
         [
           "CMD",
           "python3",
@@ -42,11 +46,8 @@ services:
         ]
 
       interval: 2s
-
       timeout: 2s
-
       retries: 30
-
       start_period: 10s
 
     stop_grace_period: 10s
