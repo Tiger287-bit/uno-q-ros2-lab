@@ -121,3 +121,37 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* SLAM_MANUAL_MAP_062 */
+
+.slam-manual-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 16px 0 24px;
+}
+
+.slam-manual-controls select {
+    grid-column: 1 / -1;
+    background: var(--color-bg-input);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    padding: 10px;
+    min-width: 0;
+    width: 100%;
+}
+
+.slam-manual-controls #slam-localization {
+    grid-column: 1 / -1;
+    color: var(--color-primary);
+    font-size: 13px;
+}
+
+.slam-page #slam-manual-open,
+.slam-page #slam-confirm-pose {
+    background: var(--color-primary);
+    color: #102421;
+    font-weight: 600;
+}
+

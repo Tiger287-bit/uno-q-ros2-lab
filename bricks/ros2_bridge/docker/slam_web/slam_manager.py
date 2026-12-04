@@ -72,7 +72,10 @@ def yaw_from_quaternion(q):
     )
 
 
-class SlamManager(Node):
+from manual_map import ManualMapMixin
+
+
+class SlamManager(ManualMapMixin, Node):
 
     def __init__(self):
         """
@@ -99,6 +102,8 @@ class SlamManager(Node):
         self.pose_at = None
 
         self.load_failed = False
+
+        self.init_manual_map()
 
         MAP_ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -215,6 +220,11 @@ class SlamManager(Node):
         """
 
         with self.data_lock:
+
+            if self.manual_active():
+
+                self.update_manual_pose()
+                return
 
             if not self.accept_map or not self.running():
                 return
@@ -786,6 +796,10 @@ class SlamManager(Node):
                 "success": True,
                 "phase": phase,
                 "running": running,
+                "manual_active": self.manual_active(),
+                "manual_ready": self.manual_ready(),
+                "manual_revision": self.manual_revision,
+                "manual_reason": self.manual_reason,
                 "selected_map": self.selected_map,
                 "last_error": self.last_error,
                 "map_ready": self.map_data is not None,
@@ -813,16 +827,18 @@ class SlamManager(Node):
 
             data = dict(self.map_data)
 
+            data["manual_revision"] = self.manual_revision
+
             data["pose"] = None
             data["pose_stale"] = False
             data["pose_age_s"] = None
 
             if (
-                self.running()
+                (self.running() or self.manual_active())
                 and self.pose is not None
                 and self.pose_at is not None
                 and self.pose["frame_id"] == data["frame_id"]
-                and data["kind"] == "live"
+                and data["kind"] in ("live", "manual")
             ):
 
                 data["pose"] = self.pose["value"]
@@ -834,7 +850,11 @@ class SlamManager(Node):
 
                 data["pose_age_s"] = round(age_s, 3)
 
-                data["pose_stale"] = age_s > 2.0
+                data["pose_stale"] = (
+                    not self.manual_ready()
+                    if self.manual_active()
+                    else age_s > 2.0
+                )
 
             return {
                 "success": True,
@@ -860,7 +880,25 @@ class SlamManager(Node):
 
             self.last_error = None
 
-            if action == "start":
+            if self.manual_active() and action in (
+                "start", "stop", "preview", "load", "save"
+            ):
+
+                raise RuntimeError("请先退出历史地图定位模式")
+
+            if action == "manual_open":
+
+                self.open_manual_map(payload.get("name"))
+
+            elif action == "manual_close":
+
+                self.close_manual_map()
+
+            elif action == "manual_pose":
+
+                self.set_manual_pose(payload)
+
+            elif action == "start":
 
                 self.start_mapping()
 
@@ -1028,6 +1066,8 @@ def main():
 
         server.shutdown()
         server.server_close()
+
+        node.close_manual_map()
 
         node.stop_mapping()
 

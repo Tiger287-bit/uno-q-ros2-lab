@@ -54,7 +54,7 @@ from services.encoder_telemetry_service import (
 
 APP_NAME = "Motor PID Lab"
 
-APP_VERSION = "0.6.1"
+APP_VERSION = "0.6.2"
 
 WEBUI_PORT = 7000
 
@@ -691,6 +691,7 @@ def request_odom_reset(payload: dict):
             or revision != _slam_revision
             or not slam_state.get("success")
             or slam_state.get("running")
+            or slam_state.get("manual_active")
         ):
 
             return {
@@ -2415,7 +2416,8 @@ def handle_slam_action(payload: dict):
     action = payload.get("action")
 
     if action not in (
-        "start", "stop", "save", "preview", "load"
+        "start", "stop", "save", "preview", "load",
+        "manual_open", "manual_close", "manual_pose"
     ):
 
         return {
@@ -2433,7 +2435,10 @@ def handle_slam_action(payload: dict):
             }
 
         # 启动、保存、加载地图前必须确认底盘静止。
-        if action in ("start", "save", "load"):
+        if action in (
+            "start", "save", "load",
+            "manual_open", "manual_close", "manual_pose"
+        ):
 
             if (
                 not get_ros2_driver_state()["ready_for_arm"]
@@ -2468,7 +2473,7 @@ def handle_slam_action(payload: dict):
         _ros2_arm_epoch += 1
         invalidate_joy_press()
 
-        if action in ("start", "load"):
+        if action in ("start", "load", "manual_open"):
 
             _slam_may_be_active = True
 
@@ -2484,6 +2489,7 @@ def handle_slam_action(payload: dict):
 
                 _slam_may_be_active = bool(
                     result.get("running")
+                    or result.get("manual_active")
                 )
 
         return result

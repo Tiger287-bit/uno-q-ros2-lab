@@ -8,7 +8,14 @@ const state = {
     root: null,
     status: null,
     busy: false,
-    polling: false
+    polling: false,
+
+    lastMap: null,
+    view: null,
+    draft: null,
+    drag: null,
+    settingPose: false,
+    requestRevision: 0
 };
 
 function query(selector) {
@@ -24,6 +31,9 @@ function feedback(message) {
  * @param map : ROS2地图及位姿快照
  */
 function drawMap(map) {
+
+    state.lastMap = map;
+    state.view = null;
 
     const canvas = query("#slam-canvas");
     const ctx = canvas.getContext("2d");
@@ -74,6 +84,8 @@ function drawMap(map) {
     const ox = (canvas.width - w * scale) / 2;
     const oy = (canvas.height - h * scale) / 2;
 
+    state.view = { scale, ox, oy, w, h };
+
     ctx.imageSmoothingEnabled = false;
 
     ctx.drawImage(
@@ -84,9 +96,20 @@ function drawMap(map) {
     );
 
     // SLAM位姿转换为地图栅格坐标。
-    if (Array.isArray(map.pose)) {
+    const draft =
+        state.draft &&
+        state.draft.revision === map.manual_revision &&
+        map.kind === "manual"
+            ? state.draft
+            : null;
 
-        const [x, y, yaw] = map.pose;
+    const pose = draft
+        ? [draft.x, draft.y, draft.yaw]
+        : map.pose;
+
+    if (Array.isArray(pose)) {
+
+        const [x, y, yaw] = pose;
         const [mx, my, angle] = map.origin;
 
         const dx = x - mx;
@@ -115,7 +138,13 @@ function drawMap(map) {
         // 降低透明度，表示最后有效位置。
         ctx.globalAlpha = map.pose_stale ? 0.55 : 1.0;
 
-        ctx.fillStyle = "#39c5bb";
+        ctx.globalAlpha = draft
+            ? 1
+            : map.pose_stale ? 0.55 : 1;
+
+        ctx.fillStyle = draft
+            ? "#f59e0b"
+            : "#39c5bb";
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2;
 
@@ -134,12 +163,27 @@ function drawMap(map) {
     const mode = {
         live: "实时地图",
         frozen: "已停止建图",
-        preview: "历史地图预览"
+        preview: "历史地图预览",
+        manual: "历史地图定位"
     }[map.kind] ?? "地图";
 
     query("#slam-map-info").textContent =
         `${mode} · ${w} × ${h} · ` +
         `${map.resolution.toFixed(3)} m/格`;
+
+    if (map.kind === "manual") {
+
+        const label = query("#slam-map-info");
+
+        label.textContent += draft
+            ? " · 等待确认初始位姿"
+            : !Array.isArray(map.pose)
+                ? " · 待标定"
+                : map.pose_stale
+                    ? " · 定位失效，请重新标定"
+                    : " · 里程计定位";
+
+    }
 
     if (map.kind === "live") {
 
@@ -169,7 +213,250 @@ function drawMap(map) {
  * @param action : 操作名称
  * @param name : 可选地图名称
  */
-async function action(action, name = "") {
+/*
+ * @description : 将鼠标坐标转换为地图世界坐标
+ * @param event : PointerEvent
+ * @param bounded : 是否要求位置在地图范围内
+ * @return : 地图坐标[x,y]
+ */
+function pointerToWorld(event, bounded = true) {
+
+    const map = state.lastMap;
+    const view = state.view;
+
+    if (!map || !view) return null;
+
+    const canvas = query("#slam-canvas");
+
+    const rect = canvas.getBoundingClientRect();
+
+    const px =
+        (event.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const py =
+        (event.clientY - rect.top) *
+        canvas.height / rect.height;
+
+    const gx = (px - view.ox) / view.scale;
+    const gy = view.h - (py - view.oy) / view.scale;
+
+    if (
+        bounded &&
+        (gx < 0 || gx >= view.w ||
+         gy < 0 || gy >= view.h)
+    ) return null;
+
+    const [mx, my, angle] = map.origin;
+
+    const x = gx * map.resolution;
+    const y = gy * map.resolution;
+
+    return [
+        mx + Math.cos(angle) * x - Math.sin(angle) * y,
+        my + Math.sin(angle) * x + Math.cos(angle) * y
+    ];
+
+}
+
+/*
+ * @description : 开始设置机器人初始位姿
+ */
+function beginCalibration() {
+
+    if (!state.status?.manual_active) return;
+
+    state.settingPose = true;
+    state.draft = null;
+    state.drag = null;
+
+    query("#slam-canvas").style.cursor = "crosshair";
+
+    feedback("在地图白色区域按住鼠标，向车头方向拖动后松开。");
+
+    renderStatus();
+
+}
+
+/*
+ * @description : 记录用户选定的机器人初始位置
+ */
+function calibrationPointerDown(event) {
+
+    if (
+        !state.settingPose ||
+        state.busy ||
+        state.lastMap?.kind !== "manual"
+    ) return;
+
+    const point = pointerToWorld(event);
+
+    if (!point) return;
+
+    state.drag = {
+        x: point[0],
+        y: point[1],
+        revision: state.lastMap.manual_revision
+    };
+
+    event.currentTarget.setPointerCapture(
+        event.pointerId
+    );
+
+    event.preventDefault();
+
+}
+
+/*
+ * @description : 根据鼠标拖动方向计算初始航向
+ */
+function calibrationPointerUp(event) {
+
+    const start = state.drag;
+
+    state.drag = null;
+
+    if (!start || !state.settingPose) return;
+
+    if (
+        start.revision !==
+        state.lastMap?.manual_revision
+    ) return;
+
+    const end = pointerToWorld(event, false);
+
+    if (!end) return;
+
+    const dx = end[0] - start.x;
+    const dy = end[1] - start.y;
+
+    if (Math.hypot(dx, dy) < 0.03) {
+
+        feedback("请拖动至少一小段距离以确定车头方向。");
+        return;
+
+    }
+
+    state.draft = {
+        ...start,
+        yaw: Math.atan2(dy, dx)
+    };
+
+    state.settingPose = false;
+
+    query("#slam-canvas").style.cursor = "default";
+
+    drawMap(state.lastMap);
+
+    feedback("橙色箭头为待标定位姿，请确认位置与朝向。");
+
+    renderStatus();
+
+}
+
+/*
+ * @description : 更新历史地图选择及标定状态
+ */
+function renderManualControls() {
+
+    const data = state.status;
+
+    const select = query("#slam-map-select");
+
+    const previous = select.value;
+
+    const names = (data?.maps ?? []).map(
+        map => map.name
+    );
+
+    const current = Array.from(select.options)
+        .map(option => option.value);
+
+    if (JSON.stringify(current) !== JSON.stringify(names)) {
+
+        select.replaceChildren();
+
+        for (const name of names) {
+
+            const option = document.createElement("option");
+
+            option.value = name;
+            option.textContent = name;
+
+            select.append(option);
+
+        }
+
+        if (names.includes(previous)) {
+
+            select.value = previous;
+
+        } else if (names.includes(data?.selected_map)) {
+
+            select.value = data.selected_map;
+
+        }
+
+    }
+
+    const unavailable =
+        !data?.success || state.busy;
+
+    const active = Boolean(data?.manual_active);
+
+    if (
+        state.draft &&
+        state.draft.revision !== data?.manual_revision
+    ) {
+
+        state.draft = null;
+        state.settingPose = false;
+        state.drag = null;
+
+    }
+
+    select.disabled = unavailable || data?.running;
+
+    query("#slam-manual-open").disabled =
+        unavailable ||
+        data?.running ||
+        names.length === 0;
+
+    query("#slam-manual-close").disabled =
+        unavailable || !active;
+
+    query("#slam-set-pose").disabled =
+        unavailable ||
+        !active ||
+        state.lastMap?.manual_revision !== data?.manual_revision;
+
+    query("#slam-confirm-pose").disabled =
+        unavailable ||
+        !active ||
+        !state.draft;
+
+    if (active) {
+
+        query("#slam-start").disabled = true;
+
+        query("#slam-localization").textContent =
+            data.manual_ready
+                ? "手动定位有效 · 里程计追踪"
+                : data.manual_reason ?? "请设置初始位姿";
+
+    } else {
+
+        query("#slam-localization").textContent =
+            "未进入历史地图定位模式";
+
+    }
+
+}
+
+/*
+ * @description : 执行SLAM或历史地图定位操作
+ */
+async function action(action, name = "", extra = {}) {
 
     if (state.busy) return;
 
@@ -181,6 +468,8 @@ async function action(action, name = "") {
     if (action === "stop" && !window.confirm(
         "停止SLAM建图后，未保存的位姿图将丢失。继续？"
     )) return;
+
+    state.requestRevision += 1;
 
     state.busy = true;
     renderStatus();
@@ -194,7 +483,8 @@ async function action(action, name = "") {
             {
                 action,
                 name,
-                confirm_origin: action === "load"
+                confirm_origin: action === "load",
+                ...extra
             },
             { timeout: 95000 }
         );
@@ -207,7 +497,31 @@ async function action(action, name = "") {
 
         }
 
+        state.status = result;
+
+        if (action.startsWith("manual_")) {
+
+            state.draft = null;
+            state.drag = null;
+            state.settingPose = false;
+
+            query("#slam-canvas").style.cursor = "default";
+
+            if (action !== "manual_pose") {
+
+                state.lastMap = null;
+                state.view = null;
+
+                drawMap(null);
+
+            }
+
+        }
+
         feedback({
+            manual_open: "地图已加载，请设置初始位姿。",
+            manual_close: "已退出历史地图定位模式。",
+            manual_pose: "标定成功，青色箭头开始跟踪机器人。",
             start: "建图已启动，请使用手柄缓慢移动。",
             stop: "建图已停止。",
             save: "地图已完整保存。",
@@ -261,14 +575,20 @@ function renderMaps() {
         const preview = document.createElement("button");
 
         preview.textContent = "预览";
-        preview.disabled = state.busy || state.status.running;
+        preview.disabled =
+            state.busy ||
+            state.status.running ||
+            state.status.manual_active;
 
         preview.onclick = () => action("preview", map.name);
 
         const load = document.createElement("button");
 
         load.textContent = "继续建图";
-        load.disabled = state.busy || state.status.running;
+        load.disabled =
+            state.busy ||
+            state.status.running ||
+            state.status.manual_active;
 
         load.onclick = () => action("load", map.name);
 
@@ -295,6 +615,7 @@ function renderStatus() {
 
     const labels = {
         idle: "空闲",
+        manual: "历史地图定位",
         starting: "启动中",
         loading: "加载中",
         mapping: "建图中",
@@ -327,6 +648,8 @@ function renderStatus() {
 
     renderMaps();
 
+    renderManualControls();
+
 }
 
 /*
@@ -344,6 +667,8 @@ async function refresh() {
 
     state.polling = true;
 
+    const revision = state.requestRevision;
+
     try {
 
         const status = await get(
@@ -360,6 +685,8 @@ async function refresh() {
 
         }
 
+        if (revision !== state.requestRevision) return;
+
         state.status = status;
 
         renderStatus();
@@ -374,8 +701,14 @@ async function refresh() {
             throw new Error(result?.message ?? "地图读取失败");
         }
 
-        if (!state.busy) {
+        if (
+            revision === state.requestRevision &&
+            !state.busy
+        ) {
+
             drawMap(result.map);
+
+            renderManualControls();
         }
 
         if (status.last_error) {
@@ -540,6 +873,34 @@ export function initializeSlamPage() {
 
             <div class="slam-panel">
 
+                <h3>历史地图定位</h3>
+
+                <div class="slam-manual-controls">
+
+                    <select id="slam-map-select"></select>
+
+                    <button id="slam-manual-open">
+                        加载历史地图
+                    </button>
+
+                    <button id="slam-manual-close">
+                        退出定位模式
+                    </button>
+
+                    <button id="slam-set-pose">
+                        设置初始位姿
+                    </button>
+
+                    <button id="slam-confirm-pose">
+                        确认标定
+                    </button>
+
+                    <p id="slam-localization">
+                        未进入历史地图定位模式
+                    </p>
+
+                </div>
+
                 <h3>历史地图</h3>
 
                 <p class="slam-help">
@@ -605,6 +966,53 @@ export function initializeSlamPage() {
         }
 
     };
+
+    query("#slam-manual-open").onclick = () => {
+
+        const name = query("#slam-map-select").value;
+
+        if (name) action("manual_open", name);
+
+    };
+
+    query("#slam-manual-close").onclick =
+        () => action("manual_close");
+
+    query("#slam-set-pose").onclick =
+        beginCalibration;
+
+    query("#slam-confirm-pose").onclick = () => {
+
+        if (state.draft) {
+
+            action("manual_pose", "", {
+                ...state.draft
+            });
+
+        }
+
+    };
+
+    const canvas = query("#slam-canvas");
+
+    canvas.addEventListener(
+        "pointerdown",
+        calibrationPointerDown
+    );
+
+    canvas.addEventListener(
+        "pointerup",
+        calibrationPointerUp
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        () => { state.drag = null; }
+    );
+
+    canvas.style.touchAction = "none";
+
+    renderManualControls();
 
     window.setInterval(refresh, 1000);
 
