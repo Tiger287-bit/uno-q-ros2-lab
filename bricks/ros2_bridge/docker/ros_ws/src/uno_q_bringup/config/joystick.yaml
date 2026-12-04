@@ -1,0 +1,59 @@
+# =====================================================
+# UNO Q Robot 无线手柄控制配置
+# =====================================================
+
+uno_q_joy:
+
+  ros__parameters:
+
+    # SDL设备编号
+    device_id: 0
+
+    # 摇杆死区，避免中心位置轻微漂移
+    deadzone: 0.10
+
+    # 手柄状态重复发布频率，单位Hz
+    autorepeat_rate: 20.0
+
+    # 禁止按键锁存
+    sticky_buttons: false
+
+    # 合并摇杆事件的时间间隔，单位ms
+    coalesce_interval_ms: 1
+
+
+uno_q_joy_teleop:
+
+  ros__parameters:
+
+    # 必须按住安全使能按键才能输出运动速度
+    require_enable_button: true
+
+    # 手柄实际映射：7号安全使能键
+    enable_button: 7
+
+    # 禁用高速模式
+    enable_turbo_button: -1
+
+    # 左摇杆纵轴控制线速度
+    axis_linear:
+      x: 1
+      y: -1
+      z: -1
+
+    # 最大线速度，单位m/s
+    scale_linear:
+      x: 0.15
+
+    # 右摇杆横轴控制角速度
+    axis_angular:
+      yaw: 2
+      pitch: -1
+      roll: -1
+
+    # 最大角速度，单位rad/s
+    scale_angular:
+      yaw: 0.8
+
+    # 与现有ROS2底盘接口保持一致
+    publish_stamped_twist: false

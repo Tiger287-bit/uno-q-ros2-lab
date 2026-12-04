@@ -69,7 +69,9 @@ setup(
     },
 
     entry_points={
-        "console_scripts": []
+        "console_scripts": [
+            "joy_safety_node = uno_q_bringup.joy_safety_node:main"
+        ]
     }
 
 )

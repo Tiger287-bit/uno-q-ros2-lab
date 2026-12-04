@@ -39,6 +39,16 @@
     <exec_depend>uno_q_description</exec_depend>
     <exec_depend>foxglove_bridge</exec_depend>
 
+    <!-- 无线手柄驱动及速度指令转换 -->
+
+    <exec_depend>joy</exec_depend>
+
+    <exec_depend>teleop_twist_joy</exec_depend>
+
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>sensor_msgs</exec_depend>
+    <exec_depend>geometry_msgs</exec_depend>
+
     <!-- 测试依赖 -->
 
     <test_depend>ament_copyright</test_depend>

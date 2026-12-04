@@ -2,7 +2,20 @@ services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.5.0
+    image: uno-q-ros2-lab:0.5.1
+
+    # 无线手柄输入设备
+    devices:
+
+      - "/dev/input/event2:/dev/input/event2:rw"
+
+    volumes:
+
+      - "/run/udev:/run/udev:ro"
+
+    # 无线手柄设备访问权限
+    group_add:
+      - "995"
 
     init: true
 
