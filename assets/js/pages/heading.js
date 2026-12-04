@@ -12,6 +12,8 @@ const history = [];
 
 let previousSampleCount = null;
 
+let lastRenderedChassis = null;
+
 
 // =====================================================
 // 1. 页面创建
@@ -146,7 +148,20 @@ export function createHeadingCharts() {
     panel.innerHTML = `
         <div class="chassis-section-heading">
 
-            <h3>航向实时曲线</h3>
+            <div>
+                <h3>航向实时曲线</h3>
+
+                <span class="heading-follow-label">
+                    滚动跟随 · 最近30秒
+                </span>
+            </div>
+
+            <button
+                type="button"
+                class="motor-control-button"
+                id="heading-clear-chart">
+                清空曲线
+            </button>
 
             <span id="heading-chart-status">
                 等待有效数据
@@ -192,12 +207,12 @@ export function createHeadingCharts() {
 
             </div>
 
-            <svg
+            <canvas
                 id="heading-yaw-chart"
-                viewBox="0 0 720 220"
+                class="pid-chart heading-canvas"
                 role="img"
-                aria-label="最近30秒航向跟踪曲线">
-            </svg>
+                aria-label="最近30秒航向曲线">
+            </canvas>
 
         </div>
 
@@ -213,12 +228,12 @@ export function createHeadingCharts() {
 
             </div>
 
-            <svg
+            <canvas
                 id="heading-correction-chart"
-                viewBox="0 0 720 220"
+                class="pid-chart heading-canvas"
                 role="img"
-                aria-label="最近30秒航向PID补偿曲线">
-            </svg>
+                aria-label="最近30秒航向曲线">
+            </canvas>
 
         </div>
 
@@ -228,6 +243,38 @@ export function createHeadingCharts() {
             避免跨越 ±180° 时产生显示跳变。
         </p>
     `;
+
+    // 清空曲线仅影响网页历史数据。
+    panel.querySelector(
+        "#heading-clear-chart"
+    ).addEventListener("click", () => {
+
+        resetHeadingHistory();
+
+        renderHeadingCharts(
+            panel,
+            lastRenderedChassis
+        );
+
+    });
+
+    // 浏览器尺寸变化时重新绘制Canvas。
+    const observer = new ResizeObserver(() => {
+
+        if (panel.getBoundingClientRect().width > 0) {
+
+            renderHeadingCharts(
+                panel,
+                lastRenderedChassis
+            );
+
+        }
+
+    });
+
+    panel.querySelectorAll("canvas").forEach(
+        canvas => observer.observe(canvas)
+    );
 
     return panel;
 
@@ -363,48 +410,115 @@ export function recordHeadingSample(chassis) {
  * @param fixedRange : 可选固定纵轴范围
  */
 function drawChart(
-    svg,
+    canvas,
     series,
     unit,
     fixedRange = null
 ) {
 
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (width < 80 || height < 60) {
+
+        return;
+
+    }
+
+    // 根据设备像素比适配高清屏幕。
+    const ratio = window.devicePixelRatio || 1;
+
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+
+    if (
+        canvas.width !== pixelWidth ||
+        canvas.height !== pixelHeight
+    ) {
+
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+
+    }
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) return;
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    ctx.clearRect(0, 0, width, height);
+
     const now = performance.now();
 
-    const points = history.filter(
-        item => now - item.time <= HISTORY_DURATION_MS
+    const duration = HISTORY_DURATION_MS;
+
+    const samples = history.filter(
+        sample => sample.time >= now - duration
     );
 
-    const width = 720;
-    const height = 220;
+    const plot = {
+        left: 58,
+        right: width - 18,
+        top: 16,
+        bottom: height - 27
+    };
 
-    const left = 72;
-    const right = 20;
-    const top = 16;
-    const bottom = 34;
+    const plotWidth = plot.right - plot.left;
+    const plotHeight = plot.bottom - plot.top;
 
-    const plotWidth = width - left - right;
+    if (plotWidth <= 0 || plotHeight <= 0) {
 
-    const plotHeight = height - top - bottom;
+        return;
 
-    const values = points.flatMap(
-        point => series
-            .map(item => point[item.key])
-            .filter(Number.isFinite)
+    }
+
+    const colors = {
+
+        target: "#f59e0b",
+        actual: "#39c5bb",
+        correction: "#60a5fa",
+
+        grid: "#303b4b",
+        text: "#94a3b8"
+
+    };
+
+    const values = samples.flatMap(
+        sample => series.map(
+            item => sample[item.key]
+        ).filter(Number.isFinite)
     );
 
     let minimum = -1;
-
     let maximum = 1;
+
+    // -----------------------------------------
+    // 3.1 根据实际数据调整纵轴范围
+    // -----------------------------------------
 
     if (fixedRange) {
 
-        [minimum, maximum] = fixedRange;
+        // PID输出至少显示±0.5rad/s，
+        // 超出该范围时自动扩大纵轴。
+        const limit = Math.max(
+            Math.abs(fixedRange[0]),
+            Math.abs(fixedRange[1]),
+            ...values.map(Math.abs)
+        );
 
-    } else if (values.length > 0) {
+        const rounded = Math.ceil(
+            limit * 10
+        ) / 10;
 
+        minimum = -rounded;
+        maximum = rounded;
+
+    } else if (values.length) {
+
+        // 航向角使用连续角度范围，
+        // 不强制将零度放在纵轴中心。
         const low = Math.min(...values);
-
         const high = Math.max(...values);
 
         const padding = Math.max(
@@ -413,115 +527,120 @@ function drawChart(
         );
 
         minimum = low - padding;
-
         maximum = high + padding;
 
     }
 
     const x = timestamp =>
 
-        left + (
-            1 - (now - timestamp) / HISTORY_DURATION_MS
-        ) * plotWidth;
+        plot.left +
+        (timestamp - now + duration) /
+        duration * plotWidth;
 
     const y = value =>
 
-        top + (
-            (maximum - value) /
-            (maximum - minimum)
-        ) * plotHeight;
-
-    const digits = fixedRange ? 2 : 1;
-
-    let markup = "";
+        plot.bottom -
+        (value - minimum) /
+        (maximum - minimum) * plotHeight;
 
     // -----------------------------------------
-    // 4.1 纵轴网格
+    // 3.2 绘制纵轴及水平网格
     // -----------------------------------------
+
+    ctx.font = "11px monospace";
+    ctx.lineWidth = 1;
 
     for (let i = 0; i <= 4; i++) {
 
-        const row = top + plotHeight * i / 4;
-
-        const value = maximum -
+        const value =
+            maximum -
             (maximum - minimum) * i / 4;
 
-        markup += `
-            <line
-                x1="${left}"
-                y1="${row}"
-                x2="${width-right}"
-                y2="${row}"
-                class="heading-grid-line"/>
+        const py = y(value);
 
-            <text
-                x="${left-10}"
-                y="${row+4}"
-                text-anchor="end"
-                class="heading-axis-label">
+        ctx.strokeStyle = colors.grid;
 
-                ${value.toFixed(digits)}
+        ctx.beginPath();
+        ctx.moveTo(plot.left, py);
+        ctx.lineTo(plot.right, py);
+        ctx.stroke();
 
-            </text>
-        `;
+        ctx.fillStyle = colors.text;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
 
-    }
-
-    // -----------------------------------------
-    // 4.2 横轴时间
-    // -----------------------------------------
-
-    for (let i = 0; i <= 3; i++) {
-
-        const position = left + plotWidth * i / 3;
-
-        const seconds = -30 + i * 10;
-
-        markup += `
-            <line
-                x1="${position}"
-                y1="${top}"
-                x2="${position}"
-                y2="${height-bottom}"
-                class="heading-grid-line"/>
-
-            <text
-                x="${position}"
-                y="${height-10}"
-                text-anchor="middle"
-                class="heading-axis-label">
-
-                ${seconds}s
-
-            </text>
-        `;
+        ctx.fillText(
+            value.toFixed(fixedRange ? 2 : 1),
+            plot.left - 6,
+            py
+        );
 
     }
 
-    markup += `
-        <text
-            x="5"
-            y="12"
-            class="heading-axis-label">
-            ${unit}
-        </text>
-    `;
+    // -----------------------------------------
+    // 3.3 绘制30秒时间轴
+    // -----------------------------------------
+
+    for (let i = 0; i <= 6; i++) {
+
+        const px =
+            plot.left + plotWidth * i / 6;
+
+        const seconds =
+            -(duration / 1000) * (1 - i / 6);
+
+        ctx.strokeStyle = colors.grid;
+
+        ctx.beginPath();
+        ctx.moveTo(px, plot.top);
+        ctx.lineTo(px, plot.bottom);
+        ctx.stroke();
+
+        ctx.fillStyle = colors.text;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+
+        ctx.fillText(
+            `${seconds.toFixed(0)}s`,
+            px,
+            plot.bottom + 8
+        );
+
+    }
+
+    // 限制曲线绘制区域。
+    ctx.save();
+
+    ctx.beginPath();
+
+    ctx.rect(
+        plot.left,
+        plot.top,
+        plotWidth,
+        plotHeight
+    );
+
+    ctx.clip();
 
     // -----------------------------------------
-    // 4.3 实时数据曲线
+    // 3.4 绘制实际航向、目标航向及PID输出
     // -----------------------------------------
 
     for (const item of series) {
 
-        let path = "";
+        const key = item.key;
+
+        ctx.strokeStyle = colors[key];
+
+        ctx.lineWidth = 1.8;
+
+        ctx.beginPath();
 
         let previous = null;
 
-        for (const point of points) {
+        for (const sample of samples) {
 
-            const value = point[item.key];
-
-            if (!Number.isFinite(value)) {
+            if (!Number.isFinite(sample[key])) {
 
                 previous = null;
 
@@ -529,51 +648,50 @@ function drawChart(
 
             }
 
-            const px = x(point.time).toFixed(2);
+            const px = x(sample.time);
+            const py = y(sample[key]);
 
-            const py = y(value).toFixed(2);
+            if (
+                previous === null ||
+                sample.time - previous >
+                    MAX_SAMPLE_GAP_MS
+            ) {
 
-            const connected = (
-                previous !== null &&
-                point.time - previous <= MAX_SAMPLE_GAP_MS
-            );
+                ctx.moveTo(px, py);
 
-            path += `${connected ? "L" : "M"}${px},${py} `;
+            } else {
 
-            previous = point.time;
+                ctx.lineTo(px, py);
+
+            }
+
+            previous = sample.time;
 
         }
 
-        markup += `
-            <path
-                d="${path}"
-                class="${item.className}"
-                fill="none"
-                stroke-width="2"
-                vector-effect="non-scaling-stroke"
-                stroke-linejoin="round"
-                stroke-linecap="round"/>
-        `;
+        ctx.stroke();
 
     }
 
-    if (values.length === 0) {
+    ctx.restore();
 
-        markup += `
-            <text
-                x="${width/2}"
-                y="${height/2}"
-                text-anchor="middle"
-                class="heading-axis-label">
+    if (!values.length) {
 
-                等待有效航向数据
+        ctx.fillStyle = colors.text;
 
-            </text>
-        `;
+        ctx.font = "12px sans-serif";
+
+        ctx.textAlign = "center";
+
+        ctx.textBaseline = "middle";
+
+        ctx.fillText(
+            "等待有效航向数据",
+            (plot.left + plot.right) / 2,
+            (plot.top + plot.bottom) / 2
+        );
 
     }
-
-    svg.innerHTML = markup;
 
 }
 
@@ -588,6 +706,8 @@ function drawChart(
  * @param chassis : 当前底盘遥测
  */
 export function renderHeadingCharts(root, chassis) {
+
+    lastRenderedChassis = chassis;
 
     const query = selector => root.querySelector(selector);
 

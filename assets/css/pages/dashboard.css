@@ -1,0 +1,404 @@
+/*
+ * @description : UNO Q机器人系统总控台样式
+ *                响应式布局及深色主题
+ */
+
+.dashboard-page[hidden] {
+    display: none !important;
+}
+
+.dashboard-page {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    color: var(--color-text-primary);
+}
+
+.dashboard-page .page-header {
+    margin-bottom: 24px;
+}
+
+.dash-version {
+    text-align: right;
+}
+
+.dash-version strong,
+.dash-version small {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.dash-card {
+    padding: 20px;
+    margin-bottom: 16px;
+    min-width: 0;
+    background: var(--color-bg-panel);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+}
+
+.dash-card h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.dashboard-page small,
+.dash-muted {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.dash-status-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dash-status {
+    min-height: 120px;
+}
+
+.dash-status small,
+.dash-status strong,
+.dash-status span {
+    display: block;
+}
+
+.dash-status strong {
+    margin: 10px 0;
+    font-size: 22px;
+    overflow-wrap: anywhere;
+}
+
+.dash-status span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.dashboard-page [data-tone="good"] {
+    color: var(--color-primary);
+}
+
+.dashboard-page [data-tone="warn"] {
+    color: var(--color-warning);
+}
+
+.dashboard-page [data-tone="bad"] {
+    color: var(--color-danger);
+}
+
+.dash-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+.dash-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.dash-robot-layout {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 1.5fr) 1fr;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+}
+
+.dash-robot {
+    width: 100%;
+    max-height: 245px;
+}
+
+.dash-wheel strong {
+    display: block;
+    margin: 8px 0;
+    font-size: clamp(18px, 2vw, 30px);
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-wheel span,
+.dash-wheel p {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.dash-wheel p {
+    margin-top: 10px;
+}
+
+.dash-left {
+    color: #39c5bb;
+}
+
+.dash-right {
+    color: #60a5fa;
+}
+
+.dash-values {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.dash-values > div {
+    padding: 14px;
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.dash-values small {
+    display: block;
+    margin-bottom: 10px;
+}
+
+.dash-values strong {
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-values span {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.dash-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 45px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 13px;
+}
+
+.dash-info:last-child {
+    border-bottom: 0;
+}
+
+.dash-info > span {
+    color: var(--color-text-secondary);
+}
+
+.dash-info strong {
+    text-align: right;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.dash-chart {
+    width: 100%;
+    display: block;
+    background: var(--color-bg-input);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.dash-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+.dash-muted {
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    margin-top: 10px;
+}
+
+.dash-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.dash-detail-grid h3 {
+    margin-bottom: 12px;
+}
+
+.dash-features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dash-feature {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    min-width: 0;
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    text-decoration: none;
+    color: var(--color-text-primary);
+    transition: border-color .15s,
+                background .15s;
+}
+
+.dash-feature:hover {
+    border-color: var(--color-primary);
+    background: var(--color-bg-hover);
+}
+
+.dash-feature strong {
+    font-size: 16px;
+}
+
+.dash-feature p {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+
+    .dash-status-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dash-main-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dash-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 720px) {
+
+    .dash-card {
+        padding: 12px;
+    }
+
+    .dash-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dash-features {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dash-values strong {
+        font-size: 21px;
+    }
+
+}
+
+
+/* =====================================================
+ * DASHBOARD_REMOTE_CONTROL_V1
+ * @description : 系统总览运动控制区
+ *                不影响其他功能页面样式
+ * ===================================================== */
+
+#page-dashboard > .chassis-page-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+/* 兼容航向调试已有的共享DOM结构。 */
+
+#page-dashboard .chassis-page-body
+.heading-controls-column {
+    display: contents;
+}
+
+#page-dashboard .chassis-page-body [hidden] {
+    display: none !important;
+}
+
+/* 保留系统总览原有的速度和轮速显示，
+   避免重复展示底盘遥测卡片。 */
+
+#page-dashboard .chassis-page-body
+.chassis-panel:has(#chassis-target-linear),
+
+#page-dashboard .chassis-page-body
+.chassis-wheel-grid {
+    display: none;
+}
+
+/* 控制区保持适当的信息密度。 */
+
+#page-dashboard .chassis-page-body .chassis-panel {
+    min-width: 0;
+    padding: 16px;
+}
+
+#page-dashboard .chassis-page-body .ros2-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#page-dashboard .chassis-page-body .chassis-control-grid {
+    gap: 12px;
+}
+
+#page-dashboard .chassis-page-body .chassis-joystick {
+    width: min(100%, 210px);
+}
+
+
+/* 桌面端：左侧ROS2，右侧网页遥控。 */
+
+@media (min-width: 1200px) {
+
+    #page-dashboard > .chassis-page-body {
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(0, 1.25fr);
+    }
+
+    #page-dashboard .chassis-page-body .ros2-panel {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+    }
+
+    #page-dashboard .chassis-page-body
+    .chassis-panel:has([data-chassis-action="enable"]) {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    #page-dashboard .chassis-page-body
+    .chassis-control-grid {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    #page-dashboard .chassis-page-body
+    .chassis-panel:has(#chassis-linear-range) {
+        grid-column: 2;
+        grid-row: 3;
+    }
+
+}
+
+@media (max-width: 720px) {
+
+    #page-dashboard .chassis-page-body
+    .chassis-control-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+

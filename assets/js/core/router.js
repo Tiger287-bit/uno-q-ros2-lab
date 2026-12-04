@@ -264,6 +264,12 @@ function renderRoute(route) {
  */
 export function navigateTo(route) {
 
+    if (route === ROUTE_CONFIG.CHASSIS) {
+
+        route = ROUTE_CONFIG.DASHBOARD;
+
+    }
+
     if (!isValidRoute(route) || !getPageElement(route)) {
 
         return false;
@@ -317,7 +323,19 @@ function handleNavigationClick(event) {
  */
 function handleHashChange() {
 
-    const route = getRouteFromHash();
+    let route = getRouteFromHash();
+
+    if (route === ROUTE_CONFIG.CHASSIS) {
+
+        route = ROUTE_CONFIG.DASHBOARD;
+
+        window.history.replaceState(
+            null,
+            "",
+            "#dashboard"
+        );
+
+    }
 
     if (isValidRoute(route) && getPageElement(route)) {
 

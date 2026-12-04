@@ -217,7 +217,7 @@ async function refreshVision() {
         }
 
         query("#vision-device").textContent =
-            data.camera_device;
+            data.camera_device_node ?? "--";
 
         query("#vision-resolution").textContent =
             data.resolution.join(" × ");

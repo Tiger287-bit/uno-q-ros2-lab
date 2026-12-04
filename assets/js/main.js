@@ -1,3 +1,5 @@
+import { initializeLogsPage } from "./pages/logs.js";
+
 /*
  * @description : Motor PID Lab 应用入口
  *                负责页面初始化及运动安全管理
@@ -44,6 +46,8 @@ import {
 
 import {
     initializeChassisPage,
+
+    initializeDashboardMotion,
     isChassisHeartbeatAllowed
 } from "./pages/chassis.js";
 
@@ -56,6 +60,8 @@ import { initializeSlamPage } from "./pages/slam.js";
 import { initializeNavigationPage } from "./pages/navigation.js";
 
 import { initializeVisionPage } from "./pages/vision.js";
+
+import { initializeDashboardPage } from "./pages/dashboard.js";
 
 
 // =====================================================
@@ -170,6 +176,8 @@ function isMotionPage(route) {
     return [
         ROUTE_CONFIG.MOTOR,
         ROUTE_CONFIG.PID,
+        ROUTE_CONFIG.DASHBOARD,
+
         ROUTE_CONFIG.CHASSIS,
         ROUTE_CONFIG.HEADING
     ].includes(route);
@@ -204,6 +212,8 @@ function sendMotionHeartbeat() {
     // 底盘页面必须已申请或持有控制权
     if (
         (
+            route === ROUTE_CONFIG.DASHBOARD ||
+
             route === ROUTE_CONFIG.CHASSIS ||
             route === ROUTE_CONFIG.HEADING
         ) &&
@@ -417,6 +427,37 @@ function initializeApplication() {
 
     }
 
+    if (!initializeDashboardPage()) {
+
+        console.error(
+            "Dashboard page initialization failed."
+        );
+
+    }
+
+    // 所有原有页面创建完成后，再接入总览遥控区。
+    if (!initializeDashboardMotion()) {
+
+        console.warn(
+            "Dashboard motion panel unavailable."
+        );
+
+    }
+
+    // 日志页面异常不阻止其他页面初始化。
+    try {
+
+        initializeLogsPage();
+
+    } catch (error) {
+
+        console.error(
+            "System logs initialization failed:",
+            error
+        );
+
+    }
+
     initializeRouter();
 
     initializeMCUService();
@@ -434,6 +475,29 @@ function initializeApplication() {
     setAppInitialized(true);
 
     appState.initialized = true;
+
+    // HIDE_LEGACY_CHASSIS_ENTRY
+    // 保留底盘控制组件，仅隐藏重复的导航入口。
+    const legacyChassisNav = document.querySelector(
+        '.sidebar-nav [data-route="chassis"]'
+    )?.closest("li");
+
+    if (legacyChassisNav) {
+
+        legacyChassisNav.hidden = true;
+        legacyChassisNav.style.display = "none";
+
+    }
+
+    // 隐藏系统总览中重复的底盘遥控快捷入口。
+    document.querySelectorAll(
+        '#page-dashboard .dash-feature[data-route="chassis"]'
+    ).forEach(element => {
+
+        element.hidden = true;
+        element.style.display = "none";
+
+    });
 
     document.documentElement.dataset.appReady = "true";
 

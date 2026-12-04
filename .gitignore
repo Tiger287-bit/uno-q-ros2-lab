@@ -35,3 +35,6 @@ node_modules/
 # OS
 .DS_Store
 Thumbs.db*.bak
+
+# Robot runtime logs
+python/.system_logs/

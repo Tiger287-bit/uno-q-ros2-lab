@@ -4,6 +4,7 @@
 """
 
 import logging
+from services.system_log_service import SystemLogService
 import time
 
 
@@ -72,6 +73,8 @@ CONTROLLER_TIMEOUT = 1.5
 
 logger = logging.getLogger("motor_pid_lab")
 
+system_logs = SystemLogService()
+
 
 # =====================================================
 # 2. 服务实例
@@ -80,7 +83,7 @@ logger = logging.getLogger("motor_pid_lab")
 ui = WebUI(port=WEBUI_PORT)
 
 vision_service = VisionService(
-    camera_device="/dev/video3"
+    camera_device="/dev/v4l/by-id/usb-openaicam_openaicam_2505121128-video-index0"
 )
 
 mcu_service = MCUService()
@@ -2707,6 +2710,148 @@ def handle_slam_action(payload: dict):
             invalidate_joy_press()
 
 
+
+
+# SYSTEM_LOGGER_V1
+
+def sample_system_log_states():
+    """
+    @description : 读取现有服务缓存状态
+                 : 不执行硬件RPC或运动命令
+    @return : 各模块状态变化及诊断上下文
+    """
+
+    states = {}
+
+    # 控制锁被占用时立即跳过，避免等待运动控制。
+    if _control_lock.acquire(blocking=False):
+
+        try:
+
+            motion = motion_control.get_status()
+
+            data = _latest_telemetry
+
+            fresh = (
+                data is not None
+                and 0 <= time.monotonic()
+                    - _latest_telemetry_at < 0.5
+            )
+
+            chassis = (
+                data.get("chassis", {})
+                if fresh else {}
+            )
+
+            states["MOTION"] = (
+                "ERROR" if motion.get("fault") else "INFO",
+                "运动控制：{} / {}".format(
+                    motion.get("mode"),
+                    motion.get("last_reason")
+                ),
+                {
+                    "source": motion.get("source"),
+                    "control_acquired": motion.get(
+                        "control_acquired"
+                    ),
+                    "fault": motion.get("fault"),
+                    "driver_enabled": (
+                        data.get("driver_enabled")
+                        if fresh else None
+                    ),
+                    "waiting_for_stop": chassis.get(
+                        "waiting_for_stop"
+                    ),
+                    "linear_mmps": chassis.get(
+                        "actual_linear_mmps"
+                    ),
+                    "angular_radps": chassis.get(
+                        "actual_angular_radps"
+                    )
+                }
+            )
+
+            phase = navigation_motion.phase
+            reason = navigation_motion.reason
+
+            states["NAVIGATION"] = (
+                "ERROR" if phase == "fault" else "INFO",
+                f"导航状态：{phase} / {reason}",
+                {
+                    "linear_mmps":
+                        navigation_motion.linear_mmps,
+                    "angular_radps":
+                        navigation_motion.angular_radps
+                }
+            )
+
+            states["MCU"] = (
+                "INFO" if fresh else "WARNING",
+                "MCU遥测有效" if fresh else "MCU遥测不可用",
+                {}
+            )
+
+            imu_valid = (
+                chassis.get("imu", {}).get("valid") is True
+            )
+
+            states["IMU"] = (
+                "INFO" if imu_valid else "WARNING",
+                "IMU数据有效" if imu_valid else "IMU数据不可用",
+                {}
+            )
+
+        finally:
+
+            _control_lock.release()
+
+    ros = ros2_service.get_status()
+
+    states["ROS2"] = (
+        "INFO" if ros.get("connected") else "WARNING",
+        "ROS2 Bridge 已连接"
+        if ros.get("connected")
+        else "ROS2 Bridge 未连接",
+        {
+            "generation": ros.get("generation"),
+            "last_error": ros.get("last_error")
+        }
+    )
+
+    states["CONTROL_SOURCE"] = (
+        "INFO",
+        f"控制方式：{ros2_service.control_source}",
+        {}
+    )
+
+    lidar = lidar_service.get_status()
+
+    states["LIDAR"] = (
+        "ERROR" if lidar.get("fault") else "INFO",
+        "雷达状态：{} / {}".format(
+            lidar.get("status"),
+            lidar.get("fault") or "无故障"
+        ),
+        {"fault": lidar.get("fault")}
+    )
+
+    vision = vision_service.status()
+
+    states["VISION"] = (
+        "ERROR" if vision.get("error") else "INFO",
+        (
+            "视觉初始化异常：" + str(vision["error"])
+            if vision.get("error")
+            else "视觉检测器已初始化"
+            if vision.get("initialized")
+            else "视觉检测器未初始化"
+        ),
+        {"camera": vision.get("camera_device")}
+    )
+
+    return states
+
+
 def initialize_webui():
     """
     @description : 注册 WebUI 事件及 HTTP 接口
@@ -2849,6 +2994,14 @@ def initialize_application():
             "[%(name)s] "
             "%(message)s"
         )
+    )
+
+    system_logs.start(sample_system_log_states)
+
+    ui.expose_api(
+        "POST",
+        "/api/logs/query",
+        system_logs.query
     )
 
     initialize_webui()

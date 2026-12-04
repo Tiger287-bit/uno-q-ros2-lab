@@ -9,6 +9,7 @@ import math
 import cv2
 import time
 
+from pathlib import Path
 from threading import Lock
 
 from arduino.app_peripherals.camera import Camera
@@ -196,6 +197,12 @@ class VisionService:
         @return : JSON兼容的状态字典
         """
 
+        try:
+            node = Path(self.camera_device).resolve(strict=True)
+            camera_device_node = str(node) if node.is_char_device() else None
+        except (OSError, RuntimeError):
+            camera_device_node = None
+
         with self.lock:
 
             age = (
@@ -231,6 +238,7 @@ class VisionService:
                 "phase": phase,
                 "error": self.error,
                 "camera_device": self.camera_device,
+                "camera_device_node": camera_device_node,
                 "resolution": [
                     CAMERA_WIDTH,
                     CAMERA_HEIGHT

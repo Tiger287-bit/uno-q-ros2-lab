@@ -85,6 +85,9 @@ const pageState = {
     layoutRoute: ROUTE_CONFIG.CHASSIS,
 
     linearByRoute: {
+
+        [ROUTE_CONFIG.DASHBOARD]:
+            CHASSIS_CONFIG.linear.default,
         [ROUTE_CONFIG.CHASSIS]:
             CHASSIS_CONFIG.linear.default,
 
@@ -1036,6 +1039,7 @@ function feedback(message, level = "info") {
 function isSharedMotionRoute(route) {
 
     return (
+        route === ROUTE_CONFIG.DASHBOARD ||
         route === ROUTE_CONFIG.CHASSIS ||
         route === ROUTE_CONFIG.HEADING
     );
@@ -1109,12 +1113,40 @@ function mountMotionLayout(route) {
 
         ? pageState.headingPage
 
-        : pageState.chassisPage;
+        : route === ROUTE_CONFIG.DASHBOARD
+
+            ? document.getElementById("page-dashboard")
+
+            : pageState.chassisPage;
+
+    if (!target) return;
 
     // 移动原有 DOM，不复制控制器或事件监听
     if (pageState.root.parentElement !== target) {
 
-        target.appendChild(pageState.root);
+        if (route === ROUTE_CONFIG.DASHBOARD) {
+
+            // 放在系统总览顶部状态卡片之后。
+            const anchor = target.querySelector(
+                ":scope > .dash-status-grid"
+            );
+
+            if (anchor) {
+
+                anchor.after(pageState.root);
+
+            } else {
+
+                target.appendChild(pageState.root);
+
+            }
+
+        } else {
+
+            // 原有底盘及航向页面保持不变。
+            target.appendChild(pageState.root);
+
+        }
 
     }
 
@@ -3541,9 +3573,31 @@ export function initializeChassisPage() {
 
     headingPanel.dataset.headingOnly = "";
 
-    // 将曲线放在航向外环 PID 区块之后
-    headingPanel.after(
-        createHeadingCharts()
+    // 创建独立航向曲线区域。
+    const headingCharts = createHeadingCharts();
+
+    // 原有控制DOM统一放入左侧区域。
+    // 保留全部控制器及已有事件监听。
+    const headingControls =
+        document.createElement("div");
+
+    headingControls.className =
+        "heading-controls-column";
+
+    for (const element of Array.from(
+        pageState.root.children
+    )) {
+
+        headingControls.appendChild(element);
+
+    }
+
+    pageState.root.appendChild(
+        headingControls
+    );
+
+    pageState.root.appendChild(
+        headingCharts
     );
 
     // 默认挂载到普通底盘页面
@@ -3712,6 +3766,40 @@ export function initializeChassisPage() {
     );
 
     render();
+
+    return true;
+
+}
+
+/*
+ * DASHBOARD_REMOTE_CONTROL_V1
+ * @description : 初始化系统总览共享运动控制区域
+ *                不创建新的运动控制器
+ * @return : true表示控制区可用
+ */
+export function initializeDashboardMotion() {
+
+    if (
+        !pageState.root ||
+        !document.getElementById("page-dashboard")
+    ) {
+
+        return false;
+
+    }
+
+    if (
+        getState().app.currentPage ===
+        ROUTE_CONFIG.DASHBOARD
+    ) {
+
+        mountMotionLayout(
+            ROUTE_CONFIG.DASHBOARD
+        );
+
+        requestAnimationFrame(render);
+
+    }
 
     return true;
 
