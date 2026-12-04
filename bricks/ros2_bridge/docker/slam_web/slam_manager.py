@@ -334,6 +334,24 @@ class SlamManager(ManualMapMixin, Node):
 
         return path
 
+    def raster_map(self, path):
+        """
+        @description : 检查二维地图文件是否有效
+        @param path : 地图目录
+        @return : true表示具备二维地图文件
+        """
+
+        return (
+            path.is_dir()
+            and not path.is_symlink()
+            and all(
+                (path / name).is_file()
+                and not (path / name).is_symlink()
+                and (path / name).stat().st_size > 0
+                for name in ("map.yaml", "map.pgm")
+            )
+        )
+
     def complete_map(self, path):
         """
         @description : 判断地图文件是否完整
@@ -363,14 +381,17 @@ class SlamManager(ManualMapMixin, Node):
             ):
                 continue
 
-            if not self.complete_map(path):
+            if not self.raster_map(path):
                 continue
 
             result.append({
                 "name": path.name,
+                "can_resume": self.complete_map(path),
                 "size_bytes": sum(
                     (path / name).stat().st_size
                     for name in MAP_FILES
+                    if (path / name).is_file()
+                    and not (path / name).is_symlink()
                 ),
                 "updated_at": path.stat().st_mtime
             })
@@ -718,7 +739,7 @@ class SlamManager(ManualMapMixin, Node):
 
         path = self.map_path(name)
 
-        if not self.complete_map(path):
+        if not self.raster_map(path):
             raise RuntimeError("地图文件不完整")
 
         pgm = (path / "map.pgm").read_bytes()

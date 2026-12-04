@@ -260,7 +260,7 @@ class ManualMapMixin:
 
         path = self.map_path(name)
 
-        if not self.complete_map(path):
+        if not self.raster_map(path):
 
             raise RuntimeError("历史地图文件不完整")
 

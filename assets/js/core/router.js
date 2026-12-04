@@ -48,7 +48,12 @@ const ROUTE_META = Object.freeze({
 
     [ROUTE_CONFIG.SLAM]: {
         eyebrow: "LOCALIZATION / MAPPING",
-        title: "SLAM 地图管理"
+        title: "SLAM 建图"
+    },
+
+    [ROUTE_CONFIG.NAVIGATION]: {
+        eyebrow: "NAVIGATION",
+        title: "自主导航"
     },
 
     [ROUTE_CONFIG.LOGS]: {

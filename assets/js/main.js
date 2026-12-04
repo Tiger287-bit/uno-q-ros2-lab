@@ -53,6 +53,8 @@ import {
 
 import { initializeSlamPage } from "./pages/slam.js";
 
+import { initializeNavigationPage } from "./pages/navigation.js";
+
 
 // =====================================================
 // 1. 应用运行状态
@@ -396,6 +398,12 @@ function initializeApplication() {
     if (!initializeSlamPage()) {
 
         console.error("SLAM page initialization failed.");
+
+    }
+
+    if (!initializeNavigationPage()) {
+
+        console.error("Navigation page initialization failed.");
 
     }
 

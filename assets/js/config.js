@@ -271,6 +271,7 @@ export const ROUTE_CONFIG = Object.freeze({
     HEADING: "heading",
     ODOM: "odom",
     SLAM: "slam",
+    NAVIGATION: "navigation",
     LOGS: "logs",
     CONNECTION: "connection"
 

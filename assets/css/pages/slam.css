@@ -38,8 +38,8 @@
     cursor: not-allowed;
 }
 
-.slam-page #slam-start,
-.slam-page #slam-save {
+.slam-page :is(#slam-start, #navigation-start),
+.slam-page :is(#slam-save, #navigation-save) {
     background: var(--color-primary);
     color: #102421;
     border-color: transparent;
@@ -93,7 +93,7 @@
 
 .slam-page small,
 .slam-page .slam-help,
-.slam-page #slam-map-info {
+.slam-page :is(#slam-map-info, #navigation-map-info) {
     color: var(--color-text-secondary);
     font-size: 12px;
 }
@@ -108,11 +108,11 @@
     line-height: 1.6;
 }
 
-.slam-page #slam-feedback {
+.slam-page :is(#slam-feedback, #navigation-feedback) {
     color: var(--color-text-secondary);
 }
 
-.slam-page #slam-state {
+.slam-page :is(#slam-state, #navigation-state) {
     color: var(--color-primary);
 }
 
@@ -142,16 +142,18 @@
     width: 100%;
 }
 
-.slam-manual-controls #slam-localization {
+.slam-manual-controls :is(#slam-localization, #navigation-localization) {
     grid-column: 1 / -1;
     color: var(--color-primary);
     font-size: 13px;
 }
 
-.slam-page #slam-manual-open,
-.slam-page #slam-confirm-pose {
+.slam-page :is(#slam-manual-open, #navigation-manual-open),
+.slam-page :is(#slam-confirm-pose, #navigation-confirm-pose) {
     background: var(--color-primary);
     color: #102421;
     font-weight: 600;
 }
 
+
+/* SLAM_NAVIGATION_SHARED_STYLE */
