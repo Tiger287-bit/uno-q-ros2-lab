@@ -31,7 +31,10 @@ const state = {
     settingPose: false,
     requestRevision: 0,
 
-    selectingGoal: false
+    selectingGoal: false,
+
+    goalDraft: null,
+    goalDrag: null
 };
 
 function query(selector) {
@@ -381,66 +384,156 @@ function worldToCanvas(point) {
 /*
  * @description : 绘制全局规划路径及目标点
  */
+/*
+ * @description : 绘制规划路径及目标位姿
+ * @param ctx : Canvas绘图上下文
+ * @param map : 当前地图数据
+ */
 function drawNavigationPath(ctx, map) {
 
-    const plan = map.nav_plan;
+    if (state.settingPose || state.draft) return;
 
-    if (
-        !plan ||
-        plan.revision !== map.manual_revision ||
-        state.settingPose ||
-        state.draft
-    ) return;
+    const draft =
+        state.goalDraft?.revision === map.manual_revision
+            ? state.goalDraft
+            : null;
 
-    const points = plan.points.map(worldToCanvas);
+    const plan =
+        map.nav_plan?.revision === map.manual_revision
+            ? map.nav_plan
+            : null;
 
-    if (!points.length) return;
+    // 编辑新目标时暂时隐藏旧规划路径。
+    if (plan && !draft && !state.selectingGoal) {
+
+        const points = plan.points.map(worldToCanvas);
+
+        if (points.length) {
+
+            ctx.save();
+
+            ctx.strokeStyle =
+                plan.valid ? "#2563eb" : "#f59e0b";
+
+            ctx.lineWidth = 3;
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+
+            if (!plan.valid) {
+
+                ctx.setLineDash([6, 5]);
+
+            }
+
+            ctx.beginPath();
+
+            ctx.moveTo(...points[0]);
+
+            for (const point of points.slice(1)) {
+
+                ctx.lineTo(...point);
+
+            }
+
+            ctx.stroke();
+
+            ctx.restore();
+
+        }
+
+    }
+
+    const goal = draft
+        ? [draft.x, draft.y]
+        : plan?.goal;
+
+    if (!goal) return;
+
+    const yaw = draft
+        ? draft.yaw
+        : plan.goal_yaw;
+
+    const [x, y] = worldToCanvas(goal);
+
+    const color = draft
+        ? "#f59e0b"
+        : "#ef4444";
 
     ctx.save();
 
-    ctx.strokeStyle =
-        plan.valid ? "#2563eb" : "#f59e0b";
+    ctx.translate(x, y);
 
-    ctx.lineWidth = 3;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
+    // 目标位姿的中心位置。
+    ctx.fillStyle = color;
 
-    if (!plan.valid) {
-
-        ctx.setLineDash([6, 5]);
-
-    }
+    ctx.globalAlpha = 0.15;
 
     ctx.beginPath();
-
-    ctx.moveTo(...points[0]);
-
-    for (const point of points.slice(1)) {
-
-        ctx.lineTo(...point);
-
-    }
-
-    ctx.stroke();
-
-    ctx.setLineDash([]);
-
-    const [x, y] = worldToCanvas(plan.goal);
-
-    ctx.fillStyle = "#ef4444";
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-
-    ctx.beginPath();
-
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
-
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
 
+    ctx.globalAlpha = 1;
+
+    if (Number.isFinite(yaw)) {
+
+        // 地图可能存在非零原点旋转角。
+        ctx.rotate(-(yaw - map.origin[2]));
+
+        // 机器人目标朝向箭头。
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+
+        ctx.moveTo(15, 0);
+        ctx.lineTo(-10, -10);
+        ctx.lineTo(-10, 10);
+
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        // 额外方向指示线。
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+
+        ctx.moveTo(19, 0);
+        ctx.lineTo(50, 0);
+        ctx.lineTo(42, -6);
+
+        ctx.moveTo(50, 0);
+        ctx.lineTo(42, 6);
+
+        ctx.stroke();
+
+    } else {
+
+        // 兼容没有目标朝向的旧路径。
+        ctx.beginPath();
+
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+
+        ctx.fillStyle = color;
+        ctx.fill();
+
+    }
+
+    ctx.restore();
+
+    ctx.save();
+
+    ctx.fillStyle = color;
     ctx.font = "bold 12px sans-serif";
 
-    ctx.fillText("GOAL", x + 11, y - 10);
+    ctx.fillText(
+        draft ? "TARGET PREVIEW" : "GOAL",
+        x + 10,
+        y - 24
+    );
 
     ctx.restore();
 
@@ -478,31 +571,112 @@ function renderPlannerControls() {
 
     const plan = state.lastMap?.nav_plan;
 
-    query("#slam-nav-goal").disabled = !ready;
+    const revision = state.status?.manual_revision;
 
-    query("#slam-nav-replan").disabled =
-        !ready || !plan;
+    if (
+        state.goalDraft &&
+        (
+            !state.status?.manual_active ||
+            state.goalDraft.revision !== revision
+        )
+    ) {
 
-    query("#slam-nav-clear").disabled =
-        state.busy || activeOperation || !plan;
-
-    const info = query("#slam-nav-plan-info");
-
-    if (state.selectingGoal && !ready) {
-
+        state.goalDraft = null;
+        state.goalDrag = null;
         state.selectingGoal = false;
 
-        query("#slam-canvas").style.cursor = "default";
+        if (!state.settingPose) {
+
+            query("#slam-canvas").style.cursor =
+                "default";
+
+        }
 
     }
 
-    if (state.selectingGoal) {
+    if (
+        state.selectingGoal &&
+        !ready &&
+        !state.busy &&
+        !activeOperation
+    ) {
 
-        info.textContent = "请点击地图目标位置";
+        state.selectingGoal = false;
+        state.goalDrag = null;
+        state.goalDraft = null;
 
-    } else if (state.busy || activeOperation) {
+        if (!state.settingPose) {
+
+            query("#slam-canvas").style.cursor =
+                "default";
+
+        }
+
+    }
+
+    const draft = state.goalDraft;
+
+    query("#slam-nav-goal").disabled = !ready;
+
+    query("#slam-nav-confirm").disabled =
+        !ready ||
+        !draft ||
+        state.selectingGoal ||
+        Boolean(state.goalDrag);
+
+    query("#slam-nav-replan").disabled =
+        !ready ||
+        !plan ||
+        Boolean(draft) ||
+        state.selectingGoal;
+
+    query("#slam-nav-clear").disabled =
+        state.busy ||
+        activeOperation ||
+        (!plan && !draft && !state.selectingGoal);
+
+    const info = query("#slam-nav-plan-info");
+
+    const poseInfo = query("#slam-nav-goal-pose");
+
+    const point = draft
+        ? [draft.x, draft.y]
+        : plan?.goal;
+
+    const yaw = draft
+        ? draft.yaw
+        : plan?.goal_yaw;
+
+    poseInfo.textContent = point
+        ? (
+            `X: ${point[0].toFixed(3)} m · ` +
+            `Y: ${point[1].toFixed(3)} m · ` +
+            (
+                Number.isFinite(yaw)
+                    ? `Yaw: ${(yaw * 180 / Math.PI).toFixed(1)}°`
+                    : "Yaw: 未指定"
+            )
+        )
+        : "尚未设置目标位姿";
+
+    if (state.busy || activeOperation) {
 
         info.textContent = "正在处理……";
+
+    } else if (state.goalDrag) {
+
+        info.textContent =
+            "正在调整目标车头朝向";
+
+    } else if (state.selectingGoal) {
+
+        info.textContent =
+            "请在地图上按住鼠标并拖动";
+
+    } else if (draft) {
+
+        info.textContent =
+            "目标位姿待确认";
 
     } else if (plan && plan.valid && ready) {
 
@@ -512,12 +686,13 @@ function renderPlannerControls() {
 
     } else if (plan) {
 
-        info.textContent = "路径已过期，请重新规划";
+        info.textContent =
+            "路径已过期，请重新规划";
 
     } else {
 
         info.textContent = ready
-            ? "请选择导航目标"
+            ? "请选择导航目标位姿"
             : "请先加载地图并应用初始位姿";
 
     }
@@ -532,10 +707,16 @@ function beginGoalSelection() {
     if (!canPlanNavigation()) return;
 
     state.selectingGoal = true;
+    state.goalDraft = null;
+    state.goalDrag = null;
 
     query("#slam-canvas").style.cursor = "crosshair";
 
-    feedback("停车后点击地图白色区域。");
+    drawMap(state.lastMap);
+
+    feedback(
+        "在目标位置按住鼠标，向期望车头方向拖动。"
+    );
 
     renderPlannerControls();
 
@@ -544,25 +725,164 @@ function beginGoalSelection() {
 /*
  * @description : 处理用户选择的目标位置
  */
-function selectNavigationGoal(event) {
+/*
+ * @description : 按下鼠标时立即预览目标位置
+ * @param event : PointerEvent
+ */
+function goalPointerDown(event) {
 
     if (
         !state.selectingGoal ||
-        !canPlanNavigation()
+        !canPlanNavigation() ||
+        !event.isPrimary ||
+        event.button !== 0
     ) return;
 
-    const goal = pointerToWorld(event);
+    const point = pointerToWorld(event);
 
-    if (!goal) return;
+    if (!point) return;
 
+    const initialYaw = Number.isFinite(
+        state.lastMap.pose?.[2]
+    )
+        ? state.lastMap.pose[2]
+        : state.lastMap.origin[2];
+
+    state.goalDrag = {
+        x: point[0],
+        y: point[1],
+        revision: state.lastMap.manual_revision,
+        pointerId: event.pointerId
+    };
+
+    state.goalDraft = {
+        x: point[0],
+        y: point[1],
+        yaw: initialYaw,
+        revision: state.goalDrag.revision
+    };
+
+    event.currentTarget.setPointerCapture(
+        event.pointerId
+    );
+
+    event.preventDefault();
+
+    drawMap(state.lastMap);
+
+    renderPlannerControls();
+
+}
+
+
+/*
+ * @description : 实时调整目标车头朝向
+ * @param event : PointerEvent
+ */
+function goalPointerMove(event) {
+
+    const start = state.goalDrag;
+
+    if (
+        !start ||
+        !state.selectingGoal ||
+        !canPlanNavigation() ||
+        event.pointerId !== start.pointerId ||
+        start.revision !==
+            state.lastMap?.manual_revision
+    ) return;
+
+    const end = pointerToWorld(event, false);
+
+    if (!end) return;
+
+    const dx = end[0] - start.x;
+    const dy = end[1] - start.y;
+
+    if (Math.hypot(dx, dy) < 0.03) return;
+
+    state.goalDraft = {
+        x: start.x,
+        y: start.y,
+        revision: start.revision,
+        yaw: Math.atan2(dy, dx)
+    };
+
+    drawMap(state.lastMap);
+
+    renderPlannerControls();
+
+}
+
+
+/*
+ * @description : 松开鼠标后保留待确认目标
+ * @param event : PointerEvent
+ */
+function goalPointerUp(event) {
+
+    const start = state.goalDrag;
+
+    if (
+        !start ||
+        event.pointerId !== start.pointerId
+    ) return;
+
+    if (
+        !canPlanNavigation() ||
+        start.revision !==
+            state.lastMap?.manual_revision
+    ) {
+
+        state.goalDrag = null;
+        state.goalDraft = null;
+        state.selectingGoal = false;
+
+        drawMap(state.lastMap);
+
+        renderPlannerControls();
+
+        return;
+
+    }
+
+    // 使用松开鼠标时的最终坐标。
+    goalPointerMove(event);
+
+    state.goalDrag = null;
     state.selectingGoal = false;
 
     query("#slam-canvas").style.cursor = "default";
 
+    drawMap(state.lastMap);
+
+    feedback(
+        "请检查橙色目标箭头，正确后确认并规划。"
+    );
+
+    renderPlannerControls();
+
+}
+
+
+/*
+ * @description : 确认目标位姿并执行A*规划
+ */
+function confirmNavigationGoal() {
+
+    const draft = state.goalDraft;
+
+    if (
+        !draft ||
+        !canPlanNavigation() ||
+        state.goalDrag ||
+        state.selectingGoal ||
+        draft.revision !==
+            state.lastMap.manual_revision
+    ) return;
+
     action("nav_plan", "", {
-        x: goal[0],
-        y: goal[1],
-        revision: state.lastMap.manual_revision
+        ...draft
     });
 
 }
@@ -570,6 +890,8 @@ function selectNavigationGoal(event) {
 function beginCalibration() {
 
     state.selectingGoal = false;
+    state.goalDraft = null;
+    state.goalDrag = null;
 
     if (!state.status?.manual_active) return;
 
@@ -919,6 +1241,26 @@ async function action(action, name = "", extra = {}) {
         }
 
         state.status = result;
+
+        if (
+            action.startsWith("manual_") ||
+            action === "nav_plan" ||
+            action === "nav_clear"
+        ) {
+
+            state.selectingGoal = false;
+            state.goalDraft = null;
+            state.goalDrag = null;
+
+            if (state.lastMap) {
+
+                state.lastMap.nav_plan = null;
+
+                drawMap(state.lastMap);
+
+            }
+
+        }
 
         if (action.startsWith("manual_")) {
 
@@ -1453,8 +1795,18 @@ function initializePage() {
             <div class="slam-manual-controls">
 
                 <button id="slam-nav-goal">
-                    选择目标点
+                    选择目标位姿
                 </button>
+
+                <button id="slam-nav-confirm">
+                    确认目标并规划
+                </button>
+
+                <p id="slam-nav-goal-pose"
+                   class="slam-help"
+                   style="grid-column:1/-1;color:#efb45b">
+                    尚未设置目标位姿
+                </p>
 
                 <button id="slam-nav-replan">
                     重新规划
@@ -1472,7 +1824,7 @@ function initializePage() {
 
                 <p class="slam-help"
                    style="grid-column:1/-1">
-                    蓝色：规划路径 · 红色：目标点
+                    蓝色：规划路径 · 红色：目标位姿
                     · 橙色虚线：过期路径
                 </p>
 
@@ -1645,6 +1997,7 @@ function initializePage() {
         action("nav_plan", "", {
             x: plan.requested_goal[0],
             y: plan.requested_goal[1],
+            yaw: plan.goal_yaw,
             revision: state.lastMap.manual_revision
         });
 
@@ -1660,9 +2013,42 @@ function initializePage() {
 
     };
 
+    query("#slam-nav-confirm").onclick =
+        confirmNavigationGoal;
+
     canvas.addEventListener(
-        "click",
-        selectNavigationGoal
+        "pointerdown",
+        goalPointerDown
+    );
+
+    canvas.addEventListener(
+        "pointermove",
+        goalPointerMove
+    );
+
+    canvas.addEventListener(
+        "pointerup",
+        goalPointerUp
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        () => {
+
+            if (!state.goalDrag) return;
+
+            state.goalDrag = null;
+            state.goalDraft = null;
+            state.selectingGoal = false;
+
+            query("#slam-canvas").style.cursor =
+                "default";
+
+            drawMap(state.lastMap);
+
+            renderPlannerControls();
+
+        }
     );
 
     renderManualControls();

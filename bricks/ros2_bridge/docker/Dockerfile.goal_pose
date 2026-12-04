@@ -1,0 +1,8 @@
+ARG BASE_IMAGE=uno-q-ros2-lab:0.6.3
+
+FROM ${BASE_IMAGE}
+
+COPY slam_web/path_planner.py \
+     /opt/uno_q_slam/web/path_planner.py
+
+WORKDIR /ros_ws

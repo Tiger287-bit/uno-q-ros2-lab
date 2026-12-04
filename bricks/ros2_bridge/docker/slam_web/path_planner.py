@@ -458,6 +458,24 @@ class NavigationPlannerMixin:
 
                 raise RuntimeError("目标坐标无效")
 
+            # 目标航向角，单位rad。
+            # 兼容未提供航向角的旧版规划请求。
+            goal_yaw = payload.get("yaw")
+
+            if goal_yaw is not None:
+
+                if (
+                    type(goal_yaw) not in (int, float)
+                    or not math.isfinite(goal_yaw)
+                ):
+
+                    raise RuntimeError("目标朝向无效")
+
+                goal_yaw = math.atan2(
+                    math.sin(goal_yaw),
+                    math.cos(goal_yaw)
+                )
+
             data = dict(self.map_data)
 
             start = list(self.pose["value"])
@@ -484,6 +502,8 @@ class NavigationPlannerMixin:
             ) > 0.03:
 
                 raise RuntimeError("规划期间机器人发生移动")
+
+            result["goal_yaw"] = goal_yaw
 
             result["revision"] = revision
 
