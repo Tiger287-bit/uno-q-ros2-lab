@@ -46,6 +46,11 @@ const ROUTE_META = Object.freeze({
         title: "轮式里程计"
     },
 
+    [ROUTE_CONFIG.SLAM]: {
+        eyebrow: "LOCALIZATION / MAPPING",
+        title: "SLAM 地图管理"
+    },
+
     [ROUTE_CONFIG.LOGS]: {
         eyebrow: "SYSTEM",
         title: "系统日志"

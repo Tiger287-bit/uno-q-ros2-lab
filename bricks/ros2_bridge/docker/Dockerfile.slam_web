@@ -1,0 +1,9 @@
+ARG BASE_IMAGE=uno-q-ros2-lab:0.6.0
+
+FROM ${BASE_IMAGE}
+
+COPY slam_web/ /opt/uno_q_slam/web/
+
+WORKDIR /ros_ws
+
+CMD ["bash", "-c", "source /opt/uno_q_joy_overlay/local_setup.bash && exec ros2 launch /opt/uno_q_slam/web/webui_bringup.launch.py"]

@@ -34,6 +34,7 @@ from services.wheel_imu_ekf import WheelImuEKF, finite
 
 from services.odom_origin import OdomOrigin
 from services.joystick_ros2_service import JoystickROS2Service
+from services.slam_web_service import SlamWebService
 from services.lidar_service import (
     LidarService,
     LIDAR_DYNAMIC_TEST
@@ -53,7 +54,7 @@ from services.encoder_telemetry_service import (
 
 APP_NAME = "Motor PID Lab"
 
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.6.1"
 
 WEBUI_PORT = 7000
 
@@ -81,6 +82,12 @@ wheel_imu_ekf = WheelImuEKF()
 odom_origin = OdomOrigin()
 
 ros2_service = JoystickROS2Service()
+
+slam_web = SlamWebService()
+
+_slam_busy = False
+_slam_revision = 0
+_slam_may_be_active = False
 
 lidar_service = LidarService(
     mcu_service,
@@ -204,6 +211,9 @@ def disable_and_release():
 
 
 def enable_controller(sid):
+
+    if _slam_busy:
+        raise RuntimeError("SLAM操作正在执行")
 
     if ros2_service.control_source != "keyboard":
 
@@ -669,7 +679,24 @@ def request_odom_reset(payload: dict):
             "message": "Reset confirmation required."
         }
 
+    revision = _slam_revision
+
+    slam_state = slam_web.status()
+
     with _control_lock:
+
+        if (
+            _slam_busy
+            or _slam_may_be_active
+            or revision != _slam_revision
+            or not slam_state.get("success")
+            or slam_state.get("running")
+        ):
+
+            return {
+                "success": False,
+                "message": "请先停止SLAM建图再重置里程计"
+            }
 
         telemetry = _latest_telemetry
 
@@ -2151,6 +2178,11 @@ def process_joy_arm_request():
 
     with _control_lock:
 
+        if _slam_busy:
+
+            invalidate_joy_press()
+            return
+
         if ros2_service.control_source != "joystick":
             return
 
@@ -2252,6 +2284,12 @@ def _arm_ros2_motion(payload: dict):
     global _ros2_arm_epoch
 
     with _control_lock:
+
+        if _slam_busy:
+            return {
+                "success": False,
+                "message": "SLAM操作正在执行"
+            }
 
         if (
             not isinstance(payload, dict)
@@ -2356,10 +2394,126 @@ def disarm_ros2_motion(payload: dict):
             }
 
 
+def handle_slam_action(payload: dict):
+    """
+    @description : 执行地图管理操作
+                 : 操作期间禁止新的底盘授权
+    """
+
+    global _slam_busy
+    global _slam_revision
+    global _slam_may_be_active
+    global _ros2_arm_epoch
+
+    if not isinstance(payload, dict):
+
+        return {
+            "success": False,
+            "message": "Invalid request"
+        }
+
+    action = payload.get("action")
+
+    if action not in (
+        "start", "stop", "save", "preview", "load"
+    ):
+
+        return {
+            "success": False,
+            "message": "无效SLAM操作"
+        }
+
+    with _control_lock:
+
+        if _slam_busy:
+
+            return {
+                "success": False,
+                "message": "已有SLAM操作正在执行"
+            }
+
+        # 启动、保存、加载地图前必须确认底盘静止。
+        if action in ("start", "save", "load"):
+
+            if (
+                not get_ros2_driver_state()["ready_for_arm"]
+                or motion_control.is_claimed()
+                or _latest_telemetry is None
+            ):
+
+                return {
+                    "success": False,
+                    "message": "请先停车并撤销运动授权"
+                }
+
+            raw = _latest_telemetry.get(
+                "chassis", {}
+            ).get("raw_odom")
+
+            reason = can_reset_odom(
+                _latest_telemetry,
+                raw
+            )
+
+            if reason:
+
+                return {
+                    "success": False,
+                    "message": reason
+                }
+
+        _slam_busy = True
+        _slam_revision += 1
+
+        _ros2_arm_epoch += 1
+        invalidate_joy_press()
+
+        if action in ("start", "load"):
+
+            _slam_may_be_active = True
+
+    try:
+
+        # 不持有运动控制锁等待SLAM服务，
+        # 避免阻塞MCU遥测和安全停止指令。
+        result = slam_web.action(payload)
+
+        with _control_lock:
+
+            if result.get("success"):
+
+                _slam_may_be_active = bool(
+                    result.get("running")
+                )
+
+        return result
+
+    finally:
+
+        with _control_lock:
+
+            _slam_busy = False
+            _slam_revision += 1
+
+            invalidate_joy_press()
+
+
 def initialize_webui():
     """
     @description : 注册 WebUI 事件及 HTTP 接口
     """
+
+    ui.expose_api(
+        "GET", "/api/slam/status", slam_web.status
+    )
+
+    ui.expose_api(
+        "GET", "/api/slam/map", slam_web.get_map
+    )
+
+    ui.expose_api(
+        "POST", "/api/slam/action", handle_slam_action
+    )
 
     ui.expose_api("GET", "/api/ros2/status", get_ros2_status)
 

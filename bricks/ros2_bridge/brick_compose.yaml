@@ -2,7 +2,7 @@ services:
 
   ros2:
 
-    image: uno-q-ros2-lab:0.6.0
+    image: uno-q-ros2-lab:0.6.1-pose1
 
     # 无线手柄输入设备
     devices:
@@ -10,6 +10,7 @@ services:
       - "/dev/input/event2:/dev/input/event2:rw"
 
     volumes:
+      - "/home/arduino/ArduinoApps/ros2_test/bricks/ros2_bridge/maps:/maps:rw"
 
       - "/run/udev:/run/udev:ro"
 

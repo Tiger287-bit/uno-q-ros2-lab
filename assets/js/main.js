@@ -51,6 +51,8 @@ import {
     initializeOdomPage
 } from "./pages/odom.js";
 
+import { initializeSlamPage } from "./pages/slam.js";
+
 
 // =====================================================
 // 1. 应用运行状态
@@ -388,6 +390,12 @@ function initializeApplication() {
         );
 
         return;
+
+    }
+
+    if (!initializeSlamPage()) {
+
+        console.error("SLAM page initialization failed.");
 
     }
 
