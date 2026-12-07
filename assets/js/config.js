@@ -164,7 +164,7 @@ export const PID_CONFIG = Object.freeze({
 
     defaultKp: 2.0,
     defaultKi: 0.8,
-    defaultKd: 0.0,
+    defaultKd: 0.2,
 
     maxKp: 50,
     maxKi: 100,

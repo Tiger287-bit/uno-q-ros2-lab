@@ -139,7 +139,7 @@
 // 默认 PID 参数
 #define SPEED_PID_DEFAULT_KP    2.0f
 #define SPEED_PID_DEFAULT_KI    0.8f
-#define SPEED_PID_DEFAULT_KD    0.0f
+#define SPEED_PID_DEFAULT_KD    0.2f
 
 // PID 参数范围
 #define SPEED_PID_MAX_KP             50.0f
